@@ -2,6 +2,7 @@ unit generator;
 
 // ----------------------------------------------------------
 // Copyright (c) 2008-2022, Electric Power Research Institute, Inc.
+// Copyright (c) 2018-2024, DSS-Extensions contributors
 // All rights reserved.
 // ----------------------------------------------------------
 
@@ -211,6 +212,8 @@ type
         VTarget: Double;   // Target voltage for generator with voltage control
         Zthev: Complex;
         XRdp: Double;  // Assumed X/R for Xd'
+
+        deltaQNom: array of Double;  // Used for updating Q when using NCIM algorithm
     end;
 
     TGenerator = class(TDynEqPCEClass)
@@ -328,6 +331,7 @@ type
         DutyStart: Double; // starting time offset into the DutyShape [hrs] for this generator
         GenClass: Integer;
         GenModel: Integer;   // Variation with voltage
+        NCIM_Idx: Integer; // Index for voltage regulation when solving with NCIM algorithm
         GenVars: TGeneratorVars; // State Variables
         kvarBase: Double;
         kvarMax: Double;
@@ -353,6 +357,7 @@ type
         destructor Destroy; OVERRIDE;
         procedure PropertySideEffects(Idx: Integer; previousIntVal: Integer; setterFlags: TDSSPropertySetterFlags); override;
         procedure MakeLike(OtherPtr: Pointer); override;
+        procedure DumpProperties(F: TStream; Complete: Boolean; Leaf: Boolean = False); OVERRIDE;
 
         procedure RecalcElementData; OVERRIDE;
         procedure CalcYPrim; OVERRIDE;
@@ -372,7 +377,6 @@ type
 
         // Procedures for setting the DQDV used by the Solution Object
         procedure InitDQDVCalc;
-        procedure BumpUpQ;
         procedure CalcDQDV;
         procedure ResetStartPoint;
 
@@ -384,6 +388,10 @@ type
         procedure InitHarmonics; OVERRIDE;
 
         procedure MakePosSequence(); OVERRIDE;  // Make a positive Sequence Model
+
+        // Functions for NCIM solution algorithm
+        procedure NCIM_InitPVBusJac();
+
 
         property PresentkW: Double READ Get_PresentkW WRITE Set_PresentkW;
         property PowerFactor: Double READ PFNominal WRITE Set_PowerFactor;
@@ -502,7 +510,7 @@ begin
     //TODO: SpecSelector := ord(TProp.model);
 
     SpecSetNames := ArrayOfString.Create(
-        'kW, pf',
+        'kW, PF',
         'kW, kvar'
     );
     SpecSets := TSpecSets.Create(
@@ -2232,13 +2240,6 @@ begin
     Genvars.Qnominalperphase := 0.5 * (varmax + varmin);   // avg of the limits
 end;
 
-procedure TGeneratorObj.BumpUpQ;
-// Bump up vars by 10% of range for next calc
-begin
-    with Genvars do
-        Qnominalperphase := Qnominalperphase + 0.1 * (varmax - varmin);
-end;
-
 procedure TGeneratorObj.CalcDQDV;
 var
     i: Integer;
@@ -2257,6 +2258,20 @@ end;
 procedure TGeneratorObj.ResetStartPoint;
 begin
     Genvars.Qnominalperphase := 1000.0 * kvarBase / Fnphases;
+end;
+
+procedure TGeneratorObj.DumpProperties(F: TStream; Complete: Boolean; Leaf: Boolean);
+var
+    i: Integer;
+begin
+    inherited DumpProperties(F, Complete);
+
+    FSWriteLn(F, Format('!DQDV=%10.2g', DQDV));
+
+    for i := 1 to ParentClass.NumProperties do
+        FSWriteLn(F, '~ ' + ParentClass.PropertyName[i] + '=' + GetPropertyValue(i));
+
+    FSWriteLn(F);
 end;
 
 procedure TGeneratorObj.InitHarmonics;
@@ -2877,6 +2892,26 @@ begin
 
     Vthev := pclx(GenVars.VthevMag, Model7angle);
     Model7Lastangle := Model7angle;
+end;
+
+procedure TGeneratorObj.NCIM_InitPVBusJac();
+var
+    i,
+    GCoord,
+    GCoordY: Integer;
+    Temp: Complex;
+    solution: TSolutionObj;
+begin
+    solution := ActiveCircuit.Solution;
+    Temp := 1e-20;
+    // Adds space for the voltage and power regulation coefficients Z and X
+    for i := 1 to NPhases do
+    begin
+        GCoord := (ActiveCircuit.NumNodes * 2) + (NCIM_Idx + i - 1);
+        GCoordY := (NodeRef[i] * 2) - 1;
+        AddMatrixElement(solution.NCIM_Jacobian, GCoord, GCoordY + 0, @Temp);
+        AddMatrixElement(solution.NCIM_Jacobian, GCoord, GCoordY + 1, @Temp);
+    end;
 end;
 
 finalization
