@@ -12,7 +12,8 @@ uses
     DSSObject,
     UcMatrix,
     Arraydef,
-    Classes;
+    Classes,
+    RPN;
 
 const
     DYN_SLOT_LENGTH = 2;
@@ -61,6 +62,7 @@ type
         Expression: String; // Differential equation in RPN format
         NVariables: Integer; // Number of state variables
         Domain: TDynDomain;
+        RPN: TRPNCalc;
 
         constructor Create(ParClass: TDSSClass; const ObjName: String);
         destructor Destroy; OVERRIDE;
@@ -89,7 +91,6 @@ uses
     Utilities,
     LineUnits,
     math,
-    RPN,
     DSSHelper;
 
 type
@@ -219,6 +220,7 @@ begin
     VarIdx := -1;
     VarNames := TStringList.Create();
     Domain := TDynDomain.Time;
+    RPN := TRPNCalc.Create();
 end;
 
 function TDynamicExpObj.Check_If_CalcValue(valueStr: String; var opNum: Integer): Boolean;
@@ -249,6 +251,7 @@ end;
 destructor TDynamicExpObj.Destroy;
 begin
     FreeAndNil(VarNames);
+    FreeAndNil(RPN);
     inherited destroy;
 end;
 
@@ -324,9 +327,9 @@ begin
             continue;
 
         // now, check if the index corresponds to an output
-        for CmdIdx := 0 to High(Cmds) do
+        for CmdIdx := 0 to High(Cmds) - 1 do
         begin
-            if (idx = Cmds[CmdIdx]) and (CmdIdx < High(Cmds)) and (Cmds[CmdIdx + 1] = -50) then
+            if (idx = Cmds[CmdIdx]) and (Cmds[CmdIdx + 1] = -50) then
             begin
                 // Means that the variable found is an output, we can leave
                 Result := idx;
@@ -376,13 +379,12 @@ end;
 procedure TDynamicExpObj.SolveEq(var MemSpace: TDynSlotArray);
 var
     OutIdx,
-    idx: Integer;
-    RPN: TRPNCalc;
+    idx, nextIdx: Integer;
 begin
-    RPN := TRPNCalc.Create();
     OutIdx := -1;
     for idx := 0 to High(Cmds) do
     begin
+        nextIdx := Min(idx + 1, High(Cmds));
         if (Cmds[idx + 1] = -50) or (Cmds[idx] = -50) then // it's the begining of an equation
         begin
             if (Cmds[idx] <> -50) then // The index
@@ -448,7 +450,6 @@ begin
         end;
     end;
     MemSpace[OutIdx][1] := RPN.GetX(); // Uploads value into memory space
-    RPN.Free(); // Destroy RPN calculator
 end;
 
 procedure TDynamicExpObj.InterpretDiffEq();
