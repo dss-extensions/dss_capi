@@ -809,6 +809,7 @@ begin
                     end;
                 end;
             end;
+            continue;
         end;
 
         if (pGen.GenModel = 4) then

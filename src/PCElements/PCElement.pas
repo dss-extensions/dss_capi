@@ -77,6 +77,7 @@ uses
     PCClass,
     DSSHelper,
     DSSObjectHelper,
+    // Solution,
     TypInfo;
 
 
@@ -321,6 +322,17 @@ var
     i, j: Integer;
 begin
     // Establish phase voltages and stick in Vterminal
+
+    // NOTE: Similar code is present on OpenDSS-C, but not in OpenDSS/Delphi.
+    // 
+    // if (ActiveCircuit.Solution.Algorithm = NCIMSOLVE) then
+    // begin
+    //     for i := 1 to Fnphases do
+    //         Vterminal[i] := ActiveCircuit.Solution.NodeV[NodeRef[i]];
+
+    //     Exit;
+    // end;
+
     case Connection of
 
         TGeneralConnection.Wye:
