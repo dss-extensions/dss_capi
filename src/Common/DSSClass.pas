@@ -1188,7 +1188,7 @@ begin
     ProfilePhasesEnum.HybridMin := 0;
     Enums.Add(ProfilePhasesEnum);
 
-    CompatFlagsEnum := TDSSEnum.Create('AltDSSComplatFlags', True, 3, 11,
+    CompatFlagsEnum := TDSSEnum.Create('AltDSSCompatFlags', True, 3, 11,
         [
             'NoSolverFloatChecks',
             'BadPrecision',
