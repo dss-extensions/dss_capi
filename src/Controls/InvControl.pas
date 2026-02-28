@@ -894,7 +894,10 @@ var
     i: Integer;
 begin
     if FDERPointerList.Count = 0 then
-        MakeDERList();
+    begin
+        if (not MakeDERList()) and (DSS.ErrorNumber <> 0) then
+            Exit;
+    end;
 
     if FDERPointerList.Count > 0 then
     // Setting the terminal of the InvControl device to same as the 1st PVSystem/Storage element
