@@ -1601,7 +1601,6 @@ TAltDSSCAPI = packed record
     Settings_Get_PriceCurve: Pointer;
     Settings_Get_PriceSignal: Pointer;
     Settings_Get_SkipCommands: Pointer;
-    Settings_Get_SkipCommands_GR: Pointer;
     Settings_Get_SkipFileRegExp: Pointer;
     Settings_Get_Trapezoidal: Pointer;
     Settings_Get_UEregs: Pointer;
@@ -3734,7 +3733,6 @@ begin
     funcs.Settings_Get_PriceCurve := Pointer(@ctx_Settings_Get_PriceCurve);
     funcs.Settings_Get_PriceSignal := Pointer(@ctx_Settings_Get_PriceSignal);
     funcs.Settings_Get_SkipCommands := Pointer(@ctx_Settings_Get_SkipCommands);
-    funcs.Settings_Get_SkipCommands_GR := Pointer(@ctx_Settings_Get_SkipCommands_GR);
     funcs.Settings_Get_SkipFileRegExp := Pointer(@ctx_Settings_Get_SkipFileRegExp);
     funcs.Settings_Get_Trapezoidal := Pointer(@ctx_Settings_Get_Trapezoidal);
     funcs.Settings_Get_UEregs := Pointer(@ctx_Settings_Get_UEregs);

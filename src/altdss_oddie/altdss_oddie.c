@@ -15105,13 +15105,7 @@ ALTDSS_ODDIE_DLL uint16_t ctx_Settings_Get_LoadsTerminalCheck(const void* ctx)
     return 0;
 }
 
-ALTDSS_ODDIE_DLL void ctx_Settings_Get_SkipCommands(const void* ctx, int32_t** ResultPtr, int32_t* ResultDims)
-{
-    CTX_OR_PRIME
-    oddie_error_not_implemented((OddieContext*) ctx, "Settings_Get_SkipCommands");
-}
-
-ALTDSS_ODDIE_DLL void ctx_Settings_Get_SkipCommands_GR(const void* ctx)
+ALTDSS_ODDIE_DLL void ctx_Settings_Get_SkipCommands(const void* ctx, char*** ResultPtr, int32_t* ResultDims)
 {
     CTX_OR_PRIME
     oddie_error_not_implemented((OddieContext*) ctx, "Settings_Get_SkipCommands");
@@ -15136,7 +15130,7 @@ ALTDSS_ODDIE_DLL void ctx_Settings_Set_LoadsTerminalCheck(const void* ctx, uint1
     oddie_error_not_implemented((OddieContext*) ctx, "Settings_Set_LoadsTerminalCheck");
 }
 
-ALTDSS_ODDIE_DLL void ctx_Settings_Set_SkipCommands(const void* ctx, const int32_t* ValuePtr, int32_t ValueCount)
+ALTDSS_ODDIE_DLL void ctx_Settings_Set_SkipCommands(const void* ctx, const char** ValuePtr, int32_t ValueCount)
 {
     CTX_OR_PRIME
     oddie_error_not_implemented((OddieContext*) ctx, "Settings_Set_SkipCommands");

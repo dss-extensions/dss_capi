@@ -5305,24 +5305,20 @@ extern "C" {
     ALTDSS_CAPI_DLL const char* ctx_Settings_Get_SkipFileRegExp(const void* ctx);
 
     /*!
-    List of command codes to skip
+    List of command names to skip
 
-    List of integer command codes representing the command to skip when processing DSS text commands or files.
-    
+    A list of command names to skip when processing DSS text commands or files.
+
     A `clear` command, or the DSS_ClearAll` function resets the value to exclude all commands from the filter. The user can
     also pass an empty list of commands to reset it manually, enabling the execution of all commands, besides
     `DOSCmd` and others that have dedicated toggles.
 
-    **Do not hardcode** the integers since they change frequently.
-
     `DSS_Executive_Get_Command` and `DSS_Executive_Get_NumCommands` can be used to list the available commands.
-    Use the integer provided to `DSS_Executive_Get_Command` matching the command name returned.
 
     (API Extension)
     */
-    ALTDSS_CAPI_DLL void ctx_Settings_Set_SkipCommands(const void* ctx, const int32_t* ValuePtr, int32_t ValueCount);
-    ALTDSS_CAPI_DLL void ctx_Settings_Get_SkipCommands(const void* ctx, int32_t** ResultPtr, int32_t* ResultDims);
-    ALTDSS_CAPI_DLL void ctx_Settings_Get_SkipCommands_GR(const void* ctx);
+    ALTDSS_CAPI_DLL void ctx_Settings_Set_SkipCommands(const void* ctx, const char** ValuePtr, int32_t ValueCount);
+    ALTDSS_CAPI_DLL void ctx_Settings_Get_SkipCommands(const void* ctx, char*** ResultPtr, int32_t* ResultDims);
 
     /*!
     Get the value of an option flag in the settings

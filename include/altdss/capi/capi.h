@@ -1832,8 +1832,7 @@ typedef struct AltDSSCAPI {
     altdss_func_f64_cvp Settings_Get_NormVminpu;
     altdss_func_cstr_cvp Settings_Get_PriceCurve;
     altdss_func_f64_cvp Settings_Get_PriceSignal;
-    altdss_func_v_cvp_i32pp_i32p Settings_Get_SkipCommands;
-    altdss_func_v_cvp Settings_Get_SkipCommands_GR;
+    altdss_func_v_cvp_strs_i32p Settings_Get_SkipCommands;
     altdss_func_cstr_cvp Settings_Get_SkipFileRegExp;
     altdss_func_u16_cvp Settings_Get_Trapezoidal;
     altdss_func_v_cvp_i32pp_i32p Settings_Get_UEregs;
@@ -1859,7 +1858,7 @@ typedef struct AltDSSCAPI {
     altdss_func_v_cvp_f64 Settings_Set_NormVminpu;
     altdss_func_v_cvp_cstr Settings_Set_PriceCurve;
     altdss_func_v_cvp_f64 Settings_Set_PriceSignal;
-    altdss_func_v_cvp_ci32p_i32 Settings_Set_SkipCommands;
+    altdss_func_v_cvp_cstrp_i32 Settings_Set_SkipCommands;
     altdss_func_v_cvp_cstr Settings_Set_SkipFileRegExp;
     altdss_func_v_cvp_u16 Settings_Set_Trapezoidal;
     altdss_func_v_cvp_ci32p_i32 Settings_Set_UEregs;

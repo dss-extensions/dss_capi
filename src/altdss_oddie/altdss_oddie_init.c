@@ -1592,7 +1592,6 @@ ALTDSS_ODDIE_DLL int32_t AltDSSOddieCAPIInit(AltDSSCAPI *funcs, uint64_t size, u
     funcs->Settings_Get_IterateDisabled = ctx_Settings_Get_IterateDisabled;
     funcs->Settings_Get_LoadsTerminalCheck = ctx_Settings_Get_LoadsTerminalCheck;
     funcs->Settings_Get_SkipCommands = ctx_Settings_Get_SkipCommands;
-    funcs->Settings_Get_SkipCommands_GR = ctx_Settings_Get_SkipCommands_GR;
     funcs->Settings_Get_SkipFileRegExp = ctx_Settings_Get_SkipFileRegExp;
     funcs->Settings_Set_IterateDisabled = ctx_Settings_Set_IterateDisabled;
     funcs->Settings_Set_LoadsTerminalCheck = ctx_Settings_Set_LoadsTerminalCheck;

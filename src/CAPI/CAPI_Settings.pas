@@ -53,9 +53,8 @@ function Settings_Get_IterateDisabled(): Integer; CDECL;
 procedure Settings_SetPropertyNameStyle(style: Integer); CDECL;
 procedure Settings_Set_SkipFileRegExp(const Value: PAnsiChar); CDECL;
 function Settings_Get_SkipFileRegExp(): PAnsiChar; CDECL;
-procedure Settings_Set_SkipCommands(ValuePtr: PInteger; ValueCount: TAPISize); CDECL;
-procedure Settings_Get_SkipCommands(var ResultPtr: PInteger; ResultCount: PAPISize); CDECL;
-procedure Settings_Get_SkipCommands_GR(); CDECL;
+procedure Settings_Set_SkipCommands(ValuePtr: PPAnsiChar; ValueCount: TAPISize); CDECL;
+procedure Settings_Get_SkipCommands(var ResultPtr: PPAnsiChar; ResultCount: PAPISize); CDECL;
 function Settings_Get_Flag(flag: Integer): TAPIBoolean; CDECL;
 procedure Settings_Set_Flag(flag: Integer; Value: TAPIBoolean); CDECL;
 
@@ -438,29 +437,32 @@ begin
         Result := PChar(DSSPrime.skipFileRegExp.Expression);
 end;
 //------------------------------------------------------------------------------
-procedure Settings_Set_SkipCommands(ValuePtr: PInteger; ValueCount: TAPISize); CDECL;
+procedure Settings_Set_SkipCommands(ValuePtr: PPAnsiChar; ValueCount: TAPISize); CDECL;
 var
     i, c: Integer;
+    s: String;
 begin
     for i := 1 to High(DSSPrime.commandFlags) do
     begin
         Exclude(DSSPrime.commandFlags[i], DSSCommandFlag.Skip);
     end;
-    for i := 0 to ValueCount - 1 do
+    for i := 1 to ValueCount do
     begin
-        c := ValuePtr^;
-        inc(ValuePtr);
-        if (c > 0) and (c <= High(DSSPrime.commandFlags)) then
+        c := DSSPrime.DSSExecutive.CommandList.GetCommand(ValuePtr^);
+        if (c <= 0) or (c > High(DSSPrime.commandFlags)) then
         begin
-            Include(DSSPrime.commandFlags[c], DSSCommandFlag.Skip);
+            DoSimpleMsg(DSSPrime, 'Unknown command "%s".', [String(ValuePtr^)], 20260201);
+            Exit;
         end;
+        inc(ValuePtr^);
+        Include(DSSPrime.commandFlags[c], DSSCommandFlag.Skip);
     end;
 end;
 //------------------------------------------------------------------------------
-procedure Settings_Get_SkipCommands(var ResultPtr: PInteger; ResultCount: PAPISize); CDECL;
+procedure Settings_Get_SkipCommands(var ResultPtr: PPAnsiChar; ResultCount: PAPISize); CDECL;
 var
     i, n: Integer;
-    Result: PIntegerArray0;
+    Result: PPAnsiCharArray0;
 begin
     n := 0;
     for i := 1 to High(DSSPrime.commandFlags) do
@@ -471,22 +473,17 @@ begin
         end;
     end;
 
-    Result := DSS_RecreateArray_PInteger(ResultPtr, ResultCount, n);
+    Result := DSS_RecreateArray_PPAnsiChar(ResultPtr, ResultCount, n);
     n := 0;
 
     for i := 1 to High(DSSPrime.commandFlags) do
     begin
         if DSSCommandFlag.Skip in DSSPrime.commandFlags[i] then
         begin
-            Result[n] := i;
+            Result[n] := DSS_CopyStringAsPChar(DSSPrime.DSSExecutive.ExecCommand[i - 1]);
             inc(n);
         end;
     end;
-end;
-
-procedure Settings_Get_SkipCommands_GR(); CDECL;
-begin
-    Settings_Get_SkipCommands(DSSPrime.GR_DataPtr_PInteger, @DSSPrime.GR_Counts_PInteger[0])
 end;
 //------------------------------------------------------------------------------
 function Settings_Get_Flag(flag: Integer): TAPIBoolean; CDECL;
