@@ -759,18 +759,14 @@ begin
         MaxError := Math.Max(MaxError, ErrorSaved[i]);  // update max error
     end;
 
-{$IFNDEF DSS_CAPI_NOCOMPATFLAGS}
     if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.NoSolverFloatChecks)) = 0 then
-{$ENDIF}
         Result := (MaxError <= ConvergenceTolerance) and (not IsNaN(MaxError)) and (not IsInfinite(MaxError))
-{$IFNDEF DSS_CAPI_NOCOMPATFLAGS}
     else 
     if IsNaN(MaxError) or IsInfinite(MaxError) then
     begin
         Result := ConvergedFlag; // 
         Exit;
     end;
-{$ENDIF}
     ConvergedFlag := Result;
 end;
 

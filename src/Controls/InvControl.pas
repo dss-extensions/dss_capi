@@ -2683,13 +2683,10 @@ begin
                 DeltaQ := DeltaQ - QOldVV;
                 if FdeltaQ_factor = FLAGDELTAQ then
                     Change_deltaQ_factor(j)
-{$IFDEF DSS_CAPI_NOCOMPATFLAGS}
-                    ;
-{$ELSE}
                 else
                 if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.InvControl9611)) = 0 then
                     FdeltaQFactor := FdeltaQ_factor;
-{$ENDIF}
+
                 QDesiredVV := QOldVV + DeltaQ * FdeltaQFactor;
             end
             else
@@ -2724,13 +2721,9 @@ begin
             DeltaQ -= QOldAVR;
             if FdeltaQ_factor = FLAGDELTAQ then
                 Change_deltaQ_factor(j)
-{$IFDEF DSS_CAPI_NOCOMPATFLAGS}
-                ;
-{$ELSE}
             else
             if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.InvControl9611)) = 0 then
                 FdeltaQFactor := FdeltaQ_factor;
-{$ENDIF}
 
             QDesiredAVR := QOldAVR + 0.2 * DeltaQ;
             // QDesiredAVR := QDesireEndpu * QHeadRoomNeg
@@ -2783,13 +2776,9 @@ begin
             DeltaQ := DeltaQ - QOldDRC;
             if FdeltaQ_factor = FLAGDELTAQ then
                 Change_deltaQ_factor(j)
-{$IFDEF DSS_CAPI_NOCOMPATFLAGS}
-                ;
-{$ELSE}
             else
             if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.InvControl9611)) = 0 then
                 FdeltaQFactor := FdeltaQ_factor;
-{$ENDIF}
 
             QDesiredDRC := QOldDRC + DeltaQ * FdeltaQFactor;
         end
@@ -2819,13 +2808,9 @@ begin
             DeltaQ -= QOldVVDRC;
             if FdeltaQ_factor = FLAGDELTAQ then
                 Change_deltaQ_factor(j)
-{$IFDEF DSS_CAPI_NOCOMPATFLAGS}
-                ;
-{$ELSE}
             else
             if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.InvControl9611)) = 0 then
                 FdeltaQFactor := FdeltaQ_factor;
-{$ENDIF}
 
             QDesiredVVDRC := QOldVVDRC + DeltaQ * FdeltaQFactor;
         end

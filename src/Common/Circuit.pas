@@ -2785,14 +2785,11 @@ begin
         DSS.DssExecutive.ParseCommand('get voltagebases');
         VBases := DSS.GlobalResult;
         FSWriteln(F, 'Set VoltageBases=' + VBases);
-{$IFDEF DSS_CAPI_NOCOMPATFLAGS}
-        FSWriteln(F, 'CalcVoltageBases');
-{$ELSE}
         if (DSSSaveFlag.CalcVoltageBases in saveFlags) then
             FSWriteln(F, 'CalcVoltageBases')
         else
             FSWriteln(F, '! CalcVoltageBases');
-{$ENDIF}
+
         if (DSSSaveFlag.SetVoltageBases in saveFlags) then
         begin
             for i := 1 to NumBuses do
