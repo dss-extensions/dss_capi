@@ -512,14 +512,14 @@ extern "C" {
 
         DSSCompatFlags_InvControlDeltaV = 0x00000100, /*!<
             An issue with the voltage delta across iterations was found and fixed in AltDSS/DSS C-API 0.15.0.
-            Use this flag to restore the previous behavior, which also matches EPRI's OpenDSS.
+            Use this flag to restore the previous behavior, which also matches old versions of EPRI's OpenDSS.
 
             The issue affects situations where an InvControl object tracks multiple DERs, while using one of the volt-var modes.
             It is not always apparent and does not always affect the end results.
         */
 
         DSSCompatFlags_PermissiveProperties = 0x00000200, /*!<
-            Starting AltDSS/DSS C-API v0.15.0, the way some properties are handled has been tweaked to try
+            Starting in AltDSS/DSS C-API v0.15.0, the way some properties are handled has been tweaked to try
             to provide a better experience for general users based on several years of messages and bug reports,
             collected on the DSS-Extensions projects and in the OpenDSS forum.
 
@@ -544,14 +544,14 @@ extern "C" {
         DSSCompatFlags_DontResetYPrimInvalid = 0x00000400, /*!<
             **RESERVED for a future release. This does not do anything yet.**
 
-            Starting AltDSS/DSS C-API v0.15.0, it was expected that the default behavior would be that all components have their YPrim-invalid flags cleared when 
+            ~~Starting in AltDSS/DSS C-API v0.15.0~~, it was expected that the default behavior would be that all components have their YPrim-invalid flags cleared when 
             their YPrim matrices are updated, but a specific change was reversed in EPRI's OpenDSS codebase. To avoid confusion, this flag was reverted until the
             behavior on EPRI's OpenDSS is fully corrected.
             That means that our original solver option `AlwaysResetYPrimInvalid` is still valid.
         */
 
-        DSSCompatFlags_LegacySMARTDS = 0x00000800 /*!<
-            Starting AltDSS/DSS C-API v0.15.0, this flag was added to try to adjust the parser to handle .DSS files from the
+        DSSCompatFlags_LegacySMARTDS = 0x00000800, /*!<
+            Starting in AltDSS/DSS C-API v0.15.0, this flag was added to try to adjust the parser to handle .DSS files from the
             [SMART-DS](https://data.openei.org/submissions/2981) dataset.
 
             Set this flag to add the extra handling. If you save the circuit afterwards, the saved scripts should be compatible with
@@ -562,6 +562,28 @@ extern "C" {
             If you still cannot load a scenario from SMART-DS, please report on GitHub, e.g., for a previous discussion see:
             https://github.com/orgs/dss-extensions/discussions/50
             
+        */
+
+        DSSCompatFlags_StatefulCurves = 0x00001000, /*!<
+            Starting in AltDSS/DSS C-API v0.15.0, this flag was added to allow curves (currently only XYCurves) to track the
+            last accessed value, as was done in previous versions of the AltDSS engine (and at the time of writing, all previous versions of EPRI's OpenDSS).
+
+            The tracking behavior had an unintended side-effect of resulting in different Y values for repeated calls of the same X value, for example.
+            As such, the tracking was disabled by default, and this compatibility flag was left to allow users to restore the previous behavior.
+
+            **Do not use this when using `ShareGeneral` with XYCurves.** If this flag is set and you wish to use `ShareGeneral` to reuse
+            general DSS objects, you can still share other data but redefine the XYCurves in each context.
+        */
+
+        DSSCompatFlags_LegacyLineModel = 0x00002000 /*!<
+            Starting in AltDSS/DSS C-API v0.15.0, this flag was added to allow using the previous, legacy line model from OpenDSS.
+
+            This currently affects a single constant in the Carson earth model (Simple Carson, not the Full Carson variation).
+            Since the default model in OpenDSS is Deri, it should not affect many users. This is still left as an option for users
+            to be able to reproduce older results, although the change is not very significant, typically less than 1e-4 on a line's X matrix.
+
+            For reference, the constant was changed in EPRI's OpenDSS v10.1.0.1, in SVN revision 3825.
+            The constant was changed in EPRI's OpenDSS v10.1.0.1, in SVN revision 3825.
         */
     };
 

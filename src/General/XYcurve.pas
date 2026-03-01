@@ -92,6 +92,7 @@ type
         function InterpolatePoints(i, j: Integer; X: Double; Xarray, Yarray: pDoubleArray): Double;
     PUBLIC
         numPoints: Integer;  // Number of points in curve
+        lastValueAccessed: Integer; // Used only when in backwards-compatibility mode, which can lead to unexpected behavior.
 
         FXshift,
         FYshift,
@@ -108,6 +109,9 @@ type
         function GetYValue(X: Double): Double;  // Get Y value at specified X Value
         function GetXValue(Y: Double): Double;  // Get X value at specified Y Value
         function GetCoefficients(X: Double): TCoeff;
+        function StatefulGetYValue(X: Double): Double;  // Get Y value at specified X Value
+        function StatefulGetXValue(Y: Double): Double;  // Get X value at specified Y Value
+        function StatefulGetCoefficients(X: Double): TCoeff;
 
         function YValue_pt(i: Integer): Double;  // get Y Value by index
         function XValue_pt(i: Integer): Double;  // get X Value corresponding to point index
@@ -365,6 +369,16 @@ begin
                 SetY(YValues[1]);
         end;
     end;
+
+    case Idx of
+        ord(TProp.Points),
+        ord(TProp.Yarray),
+        ord(TProp.Xarray),
+        ord(TProp.csvfile),
+        ord(TProp.sngfile),
+        ord(TProp.dblfile):
+            lastValueAccessed := 1;
+    end;
     inherited PropertySideEffects(Idx, previousIntVal, setterFlags);
 end;
 
@@ -402,6 +416,7 @@ begin
     inherited Create(ParClass, XYCurveName);
     DSSObjType := ParClass.DSSClassType;
 
+    lastValueAccessed := 1;
     numPoints := 0;
     XValues := NIL;
     YValues := NIL;
@@ -435,6 +450,12 @@ function TXYcurveObj.GetYValue(X: Double): Double;
 var
     i: Integer;
 begin
+    if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.StatefulCurves)) <> 0 then
+    begin
+        Result := StatefulGetYValue(X);
+        Exit;
+    end;
+
     Result := 0.0;    // default return value if no points in curve
 
     if numPoints <= 0 then         // Handle Exceptional cases
@@ -484,6 +505,12 @@ var
 //   coef: pDoubleArray;
     coef: TCoeff;
 begin
+    if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.StatefulCurves)) <> 0 then
+    begin
+        Result := StatefulGetCoefficients(X);
+        Exit;
+    end;
+
     // default return value if no points in curve
     coef[1] := 0.0;
     coef[2] := 0.0;
@@ -539,6 +566,7 @@ begin
     if (i <= numPoints) and (i > 0) then
     begin
         Result := YValues[i];
+        lastValueAccessed := i;
     end
     else
         Result := 0.0;
@@ -554,6 +582,7 @@ begin
     if (i <= numPoints) and (i > 0) then
     begin
         Result := XValues[i];
+        lastValueAccessed := i;
     end
     else
         Result := 0.0;
@@ -569,6 +598,12 @@ function TXYcurveObj.GetXValue(Y: Double): Double;
 var
     i: Integer;
 begin
+    if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.StatefulCurves)) <> 0 then
+    begin
+        Result := StatefulGetXValue(Y);
+        Exit;
+    end;
+
     Result := 0.0;    // default return value if no points in curve
 
     if numPoints <= 0 then
@@ -633,5 +668,174 @@ begin
     FY := (Value - FYshift) / FYscale;
     FX := GetXValue(FY); //Keep In synch
 end;
+
+
+function TXYcurveObj.StatefulGetXValue(Y: Double): Double;
+// This FUNCTION returns the interpolated X value for the given Y.
+// If no points exist in the curve, the result is  0.0
+// If Xvalue is outside the range of defined X values,
+// the curve is extrapolated from the Ends.
+// TEMc: change to relax assumption that Y values are increasing monotonically
+//       if Y is not monotonic (increasing or decreasing) then X is not unique
+var
+    i: Integer;
+begin
+    Result := 0.0;    // default return value if no points in curve
+
+    if numPoints <= 0 then
+        Exit;
+
+    if numPoints = 1 then
+    begin
+        Result := XValues[1];
+        Exit;
+    end;
+
+    for i := 2 to numPoints do
+    begin
+        if ((Y >= YValues[i - 1]) and (Y <= YValues[i])) then
+        begin
+            Result := InterpolatePoints(i - 1, i, Y, YValues, XValues);
+            Exit;
+        end;
+        if ((Y <= YValues[i - 1]) and (Y >= YValues[i])) then
+        begin
+            Result := InterpolatePoints(i - 1, i, Y, YValues, XValues);
+            Exit;
+        end;
+    end;
+
+    // Y is out of range, need to determine which end to extrapolate from
+    if YValues[1] <= YValues[numPoints] then
+    begin // increasing Y values
+        if Y <= YValues[1] then
+            Result := InterpolatePoints(1, 2, Y, YValues, XValues)
+        else
+            Result := InterpolatePoints(numPoints - 1, numPoints, Y, YValues, XValues);
+    end
+    else
+    begin // decreasing Y values
+        if Y >= YValues[1] then
+            Result := InterpolatePoints(1, 2, Y, YValues, XValues)
+        else
+            Result := InterpolatePoints(numPoints - 1, numPoints, Y, YValues, XValues);
+    end;
+end;
+
+function TXYcurveObj.StatefulGetYValue(X: Double): Double;
+// This function returns the interpolated Y value for the given X.
+// If no points exist in the curve, the result is  0.0
+// If Xvalue is outside the range of defined X values,
+// the curve is extrapolated from the Ends.
+var
+    i: Integer;
+begin
+    Result := 0.0;    // default return value if no points in curve
+
+    if numPoints <= 0 then         // Handle Exceptional cases
+        Exit;
+
+    if numPoints = 1 then
+    begin
+        Result := YValues[1];
+        Exit;
+    end;
+
+    // Start with previous value accessed under the assumption that most
+    // of the time, the values won't change much
+    if (XValues[LastValueAccessed] > X) then
+        LastValueAccessed := 1; // Start over from Beginning
+
+    // if off the curve for the first point, extrapolate from the first two points
+    if (LastValueAccessed = 1) and (XValues[1] > X) then
+    begin
+        Result := InterpolatePoints(1, 2, X, XValues, YValues);
+        Exit;
+    end;
+
+    // In the middle of the arrays
+    for i := LastValueAccessed + 1 to numPoints do
+    begin
+        if (Abs(XValues[i] - X) < 0.00001) then  // If close to an actual point, just use it.
+        begin
+            Result := YValues[i];
+            LastValueAccessed := i;
+            Exit;
+        end
+        else
+        if (XValues[i] > X) then
+        // INTERPOLATE between two values
+        begin
+            LastValueAccessed := i - 1;
+            Result := InterpolatePoints(i, LastValueAccessed, X, XValues, YValues);
+            Exit;
+        end;
+    end;
+
+    // If we fall through the loop, Extrapolate from last two points
+    LastValueAccessed := numPoints - 1;
+    Result := InterpolatePoints(numPoints, LastValueAccessed, X, XValues, YValues);
+end;
+
+function TXYcurveObj.StatefulGetCoefficients(X: Double): TCoeff;
+// This function returns the coefficients of the line interpolated line for the given X (a*X + b).
+// If no points exist in the curve (or just a single point), the result is  (a = 0, b = 0)
+// If Xvalue is outside the range of defined X values,
+// the curve is extrapolated from the Ends (a = 0, b = extrapolated value)
+var
+    i: Integer;
+//   coef: pDoubleArray;
+    coef: TCoeff;
+begin
+    // default return value if no points in curve
+    coef[1] := 0.0;
+    coef[2] := 0.0;
+    Result := coef;
+
+    if numPoints <= 0 then         // Handle Exceptional cases
+        Exit;
+
+    if numPoints = 1 then
+    begin
+        Result := coef;
+        Exit;
+    end;
+
+    // Start with previous value accessed under the assumption that most
+    // of the time, the values won't change much
+    if (XValues[LastValueAccessed] > X) then
+        LastValueAccessed := 1; // Start over from Beginning
+
+    // if off the curve for the first point, extrapolate from the first two points
+    if (LastValueAccessed = 1) and (XValues[1] > X) then
+    begin
+        // Assume the same coefficients determined by the first two points. Necessary to keep
+        // consistency with TXYcurveObj.GetYValue function.
+        coef[1] := (YValues[2] - YValues[1]) / (XValues[2] - XValues[1]);
+        coef[2] := YValues[2] - coef[1] * XValues[2];
+
+        Result := coef;
+        Exit;
+    end;
+
+    // In the middle of the arrays
+    for i := LastValueAccessed + 1 to numPoints do
+        if (XValues[i] > X) then
+        // INTERPOLATE between two values
+        begin
+            LastValueAccessed := i - 1;
+            coef[1] := (YValues[i] - YValues[i - 1]) / (XValues[i] - XValues[i - 1]);
+            coef[2] := YValues[i] - coef[1] * XValues[i];
+            Result := coef;
+            Exit;
+        end;
+
+    // Assume the same coefficients determined by the last two points. Necessary to keep
+    // consistency with TXYcurveObj.GetYValue function.
+    coef[1] := (YValues[numPoints] - YValues[numPoints - 1]) / (XValues[numPoints] - XValues[numPoints - 1]);
+    coef[2] := YValues[numPoints] - coef[1] * XValues[numPoints];
+    Result := coef;
+end;
+
 
 end.

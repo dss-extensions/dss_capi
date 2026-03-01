@@ -56,7 +56,9 @@ type
         InvControlDeltaV = 256,
         PermissiveProperties = 512,
         // DontResetYPrimInvalid = 1024, -- reserved for a near future
-        LegacySMARTDS = 2048
+        LegacySMARTDS = 2048,
+        StatefulCurves = 4096,
+        LegacyLineModel = 8192
     );
 
     DSSSaveFlag = (
@@ -1201,7 +1203,9 @@ begin
             'InvControlDeltaV',
             'PermissiveProperties',
             // 'DontResetYPrimInvalid', -- reserved for a near future
-            'LegacySMARTDS'
+            'LegacySMARTDS',
+            'StatefulCurves',
+            'LegacyLineModel'
         ],
         [
             ord(DSSCompatFlag.NoSolverFloatChecks), 
@@ -1215,7 +1219,9 @@ begin
             ord(DSSCompatFlag.InvControlDeltaV),
             ord(DSSCompatFlag.PermissiveProperties),
             // ord(DSSCompatFlag.DontResetYPrimInvalid), -- reserved for a near future
-            ord(DSSCompatFlag.LegacySMARTDS)
+            ord(DSSCompatFlag.LegacySMARTDS),
+            ord(DSSCompatFlag.StatefulCurves),
+            ord(DSSCompatFlag.LegacyLineModel)
         ]
     );
     CompatFlagsEnum.TryExactFirst := True;

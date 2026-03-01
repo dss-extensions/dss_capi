@@ -471,8 +471,10 @@ begin
 
         SIMPLECARSON:
         begin
-            Result := cmplx(Fw * Mu0 / 8.0, (Fw * Mu0 / twopi) * ln(658.8530451057239 * sqrt(FrhoEarth / FFrequency)));
- // {****}             WriteDLLDebugFile(Format('Simple: Z(%d,%d) = %.8g +j %.8g',[i,j, Result.re, result.im]));
+            if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.LegacyLineModel)) = 0 then
+                Result := cmplx(Fw * Mu0 / 8.0, (Fw * Mu0 / twopi) * ln(658.8530451057239 * sqrt(FrhoEarth / FFrequency)))
+            else
+                Result := cmplx(Fw * Mu0 / 8.0, (Fw * Mu0 / twopi) * ln(658.5 * sqrt(FrhoEarth / FFrequency)));
         end;
 
         FULLCARSON:
@@ -501,9 +503,6 @@ begin
             Result.im := Result.im + 0.5 * ln(Dij);  // correction term to work with DSS structure
 
             Result := Result * (Fw * Mu0 / pi);
-
- //  {****}         WriteDLLDebugFile(Format('Full: Z(%d,%d) = %.8g +j %.8g; Dij=%.8g, thetaij=%.8g, mij=%.8g, Terms= %.8g, %.8g, %.8g, %.8g, %.8g',[i,j, Result.re, result.im, Dij, thetaij*180.0/pi, mij, term1, term2, term3, term4, term5]));
-
         end;
 
         DERI:
