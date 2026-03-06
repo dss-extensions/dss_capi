@@ -114,13 +114,16 @@ uses
     CapControl,
     GenDispatcher,
     Relay,
+    Relay_future,
     Recloser,
+    Recloser_future,
     Fuse,
     Sensor,
     XfmrCode,
     Storage,
     StorageController,
     SwtControl,
+    SwtControl_future,
     PVSystem,
     InvControl,
     GICLine,
@@ -142,6 +145,13 @@ uses
 
 procedure CreateDSSClasses(DSS: TDSSContext);
 begin
+    // Update the compatibility flag in case the user has changed it and cleared.
+    DSS.futureFeatures := (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.FutureFeatures)) <> 0;
+    if DSS.futureFeatures then
+        DSS.currentAPILevel := 20260301
+    else
+        DSS.currentAPILevel := 20260101;
+
     DSS.Classnames := TClassNamesHashListType.Create(40);   // Makes 5 sub lists
     DSS.DSSClassList := TDSSPointerList.Create(40);  // 40 is initial size and increment
 
@@ -188,10 +198,23 @@ begin
     DSS.GenDispatcherClass := TGenDispatcher.Create(DSS);
     DSS.StorageClass := TStorage.Create(DSS);
     DSS.StorageControllerClass := TStorageController.Create(DSS);
-    DSS.RelayClass := TRelay.Create(DSS);
-    DSS.RecloserClass := TRecloser.Create(DSS);
+    if (not DSS.futureFeatures) then
+        DSS.RelayClass := TRelay.Create(DSS)
+    else
+        DSS.RelayClass := TRelay_Future.Create(DSS);
+
+    if (not DSS.futureFeatures) then
+        DSS.RecloserClass := TRecloser.Create(DSS)
+    else
+        DSS.RecloserClass := TRecloser_Future.Create(DSS);
+
     DSS.FuseClass := TFuse.Create(DSS);
-    DSS.SwtControlClass := TSwtControl.Create(DSS);
+    
+    if (not DSS.futureFeatures) then
+        DSS.SwtControlClass := TSwtControl.Create(DSS)
+    else
+        DSS.SwtControlClass := TSwtControl_Future.Create(DSS);
+
     DSS.PVSystemClass := TPVSystem.Create(DSS);
     DSS.UPFCClass := TUPFC.Create(DSS);
     DSS.UPFCControlClass := TUPFCControl.Create(DSS);

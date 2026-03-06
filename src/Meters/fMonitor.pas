@@ -449,12 +449,14 @@ begin
 
     // integer properties
     PropertyType[ord(TProp.Terminal)] := TPropertyType.IntegerProperty;
+    PropertyOffset[ord(TProp.Terminal)] := PtrInt(@obj.MeteredTerminal);
+    PropertyFlags[ord(TProp.Terminal)] := [TPropertyFlag.NonNegative, TPropertyFlag.NonZero];
+
     PropertyType[ord(TProp.Cluster_Num)] := TPropertyType.IntegerProperty;
     PropertyType[ord(TProp.P_Mode)] := TPropertyType.IntegerProperty;
     PropertyType[ord(TProp.MaxLocalMem)] := TPropertyType.IntegerProperty;
     PropertyType[ord(TProp.Nodes)] := TPropertyType.IntegerProperty;
 
-    PropertyOffset[ord(TProp.Terminal)] := PtrInt(@obj.MeteredTerminal);
     PropertyOffset[ord(TProp.Cluster_Num)] := PtrInt(@obj.Cluster_num);
     PropertyOffset[ord(TProp.P_Mode)] := PtrInt(@obj.p_mode);
     PropertyOffset[ord(TProp.MaxLocalMem)] := PtrInt(@obj.MaxLocalMem);

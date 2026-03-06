@@ -324,10 +324,13 @@ end;
 
 procedure TDSSCktElement.SetNConds(Value: Int8);
 begin
+    //NOTE: if we change this function, remember to check if 
+    //      downstream models also need updates.
+
     // Check for an almost certain programming error
     if Value <= 0 then
     begin
-        DoSimpleMsg('Invalid number of terminals (%d) for "%s"',
+        DoSimpleMsg('Invalid number of conductors (%d) for "%s"',
             [Value, FullName()], 749);
         Exit;
     end;

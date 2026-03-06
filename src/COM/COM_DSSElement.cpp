@@ -45,10 +45,27 @@ STDMETHODIMP CDSSElement::get_Properties(VARIANT Indx, IDSSProperty** Value)
     int32_t i;
     switch (Indx.vt)
     {
+        case VT_I1:
+        {
+            i = static_cast<int32_t>(Indx.cVal);
+            dss_capi.DSSProperty_Set_Index(dss_capi_ctx, i);
+            break;
+        }
         case VT_I2:
+        {
+            i = static_cast<int32_t>(Indx.iVal);
+            dss_capi.DSSProperty_Set_Index(dss_capi_ctx, i);
+            break;
+        }
         case VT_I4:
         {
-            i = static_cast<int32_t>((Indx.vt == VT_I4) ? Indx.lVal : Indx.iVal);
+            i = static_cast<int32_t>(Indx.lVal);
+            dss_capi.DSSProperty_Set_Index(dss_capi_ctx, i);
+            break;
+        }
+        case VT_I8:
+        {
+            i = static_cast<int32_t>(Indx.llVal);
             dss_capi.DSSProperty_Set_Index(dss_capi_ctx, i);
             break;
         }

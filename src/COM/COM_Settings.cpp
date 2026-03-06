@@ -476,11 +476,11 @@ STDMETHODIMP CSettings::get_SkipCommands(VARIANT* Value)
     {
         return E_POINTER;
     }
-    return dss_capi.Settings_Get_SkipCommandsStrs(dss_capi_ctx, Value);
+    return AltDSS_COM_GetStrs(dss_capi.Settings_Get_SkipCommands, Value);
 }
 
 STDMETHODIMP CSettings::put_SkipCommands(VARIANT Value)
 {
-    return dss_capi.Settings_Set_SkipCommandsStrs(dss_capi_ctx, Value);
+    return AltDSS_COM_SetStrs(dss_capi.Settings_Set_SkipCommands, Value);
 }
 

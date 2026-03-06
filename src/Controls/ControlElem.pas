@@ -18,7 +18,7 @@ type
 {$PUSH}
 {$Z4} // keep enums as int32 values
     EControlAction = (
-        CTRL_NONE,
+        CTRL_NONE=0,
         CTRL_OPEN,
         CTRL_CLOSE,
         CTRL_RESET,
@@ -27,6 +27,9 @@ type
         CTRL_TAPUP,
         CTRL_TAPDOWN
     );
+    EControlActionArray = array[1..100] of EControlAction;
+    PControlActionArray = ^EControlActionArray;
+    PControlAction = ^EControlAction;
 {$POP}
 
     TControlElem = class(TDSSCktElement)
@@ -35,7 +38,7 @@ type
         procedure RemoveSelfFromControlElementList(cktElem: TDSSCktElement);
     PUBLIC
         controlledElement: TDSSCktElement;
-        FMonitoredElement: TDSSCktElement;
+        MonitoredElement: TDSSCktElement;
         ElementTerminal: Integer;
         ControlledBusName: String;  // If different than terminal
         ControlledBus: TDSSBus;
@@ -55,12 +58,12 @@ type
         procedure DoPendingAction(const Code, ProxyHdl: Integer); VIRTUAL;   // Do the action that is pending from last sample
         procedure Reset(); VIRTUAL;
         procedure SetControlledElement(const Value: TDSSCktElement);  // Pointer to target circuit element
-        function MonitoredElement(): TDSSCktElement;
         procedure SetMonitoredElement(const Value: TDSSCktElement);
+        procedure SyncState(fromObjToCtrl: Boolean = false); virtual;
     end;
 
-procedure SetMonitoredElement(obj: TControlElem; el: TDSSCktElement);
-procedure SetControlledElement(obj: TControlElem; el: TDSSCktElement);
+procedure SetObjMonitoredElement(obj: TControlElem; el: TDSSCktElement);
+procedure SetObjControlledElement(obj: TControlElem; el: TDSSCktElement);
 
 const
     USER_BASE_ACTION_CODE = 100;
@@ -73,12 +76,12 @@ uses
     Sysutils,
     DSSPointerList;
 
-procedure SetMonitoredElement(obj: TControlElem; el: TDSSCktElement);
+procedure SetObjMonitoredElement(obj: TControlElem; el: TDSSCktElement);
 begin
     obj.SetMonitoredElement(el);
 end;
 
-procedure SetControlledElement(obj: TControlElem; el: TDSSCktElement);
+procedure SetObjControlledElement(obj: TControlElem; el: TDSSCktElement);
 begin
     obj.SetControlledElement(el);
 end;
@@ -155,16 +158,11 @@ begin
     end;
 end;
 
-function TControlElem.MonitoredElement(): TDSSCktElement;
-begin
-    result := FMonitoredElement;
-end;
-
 procedure TControlElem.SetMonitoredElement(const Value: TDSSCktElement);
 begin
-    FMonitoredElement := Value;
-    if FMonitoredElement <> NIL then
-        Include(FMonitoredElement.Flags, Flg.IsMonitored);
+    MonitoredElement := Value;
+    if MonitoredElement <> NIL then
+        Include(MonitoredElement.Flags, Flg.IsMonitored);
 end;
 
 procedure TControlElem.GetCurrents(Curr: pComplexArray);
@@ -182,5 +180,10 @@ begin
   //  IF YPrim=nil THEN YPrim := TcMatrix.CreateMatrix(Yorder);
 end;
 
+
+procedure TControlElem.SyncState(fromObjToCtrl: Boolean = false);
+begin
+    // Intentionally blank
+end;
 
 end.

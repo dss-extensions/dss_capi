@@ -198,7 +198,7 @@ begin
 
     // double properties (default type)
     PropertyOffset[ord(TProp.ONtime)] := PtrInt(@obj.ON_Time);
-    PropertyFlags[ord(TProp.ONtime)] := [TPropertyFlag.Units_s];
+    PropertyFlags[ord(TProp.ONtime)] := [TPropertyFlag.Units_s, TPropertyFlag.NonNegative];
     
     PropertyOffset[ord(TProp.MinAmps)] := PtrInt(@obj.MinAmps);
     PropertyFlags[ord(TProp.MinAmps)] := [TPropertyFlag.Units_A];

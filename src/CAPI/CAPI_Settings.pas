@@ -440,7 +440,6 @@ end;
 procedure Settings_Set_SkipCommands(ValuePtr: PPAnsiChar; ValueCount: TAPISize); CDECL;
 var
     i, c: Integer;
-    s: String;
 begin
     for i := 1 to High(DSSPrime.commandFlags) do
     begin

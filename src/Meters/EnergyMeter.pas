@@ -680,6 +680,7 @@ begin
     // integer properties
     PropertyType[ord(TProp.terminal)] := TPropertyType.IntegerProperty;
     PropertyOffset[ord(TProp.terminal)] := PtrInt(@obj.MeteredTerminal);
+    PropertyFlags[ord(TProp.Terminal)] := [TPropertyFlag.NonNegative, TPropertyFlag.NonZero];
 
     // read-only doubles
     PropertyFlags[ord(TProp.SAIFI)] := [TPropertyFlag.SilentReadOnly];

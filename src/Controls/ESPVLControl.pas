@@ -180,9 +180,9 @@ begin
 
     // object references
     PropertyType[ord(TProp.element)] := TPropertyType.DSSObjectReferenceProperty;
-    PropertyOffset[ord(TProp.element)] := PtrInt(@obj.FMonitoredElement);
+    PropertyOffset[ord(TProp.element)] := PtrInt(@obj.MonitoredElement);
     PropertyOffset2[ord(TProp.element)] := 0;
-    PropertyWriteFunction[ord(TProp.element)] := @SetMonitoredElement;
+    PropertyWriteFunction[ord(TProp.element)] := @SetObjMonitoredElement;
     PropertyFlags[ord(TProp.element)] := [TPropertyFlag.WriteByFunction, TPropertyFlag.Required];//[TPropertyFlag.CheckForVar]; // not required for general cktelements
 
     // enum properties
@@ -222,6 +222,7 @@ begin
     // integer properties
     PropertyType[ord(TProp.Terminal)] := TPropertyType.IntegerProperty;
     PropertyOffset[ord(TProp.Terminal)] := PtrInt(@obj.ElementTerminal);
+    PropertyFlags[ord(TProp.Terminal)] := [TPropertyFlag.NonNegative, TPropertyFlag.NonZero];
 
     // double properties (default type)
     PropertyOffset[ord(TProp.kWBand)] := PtrInt(@obj.FkWBand);
@@ -283,7 +284,7 @@ begin
     SetNConds(Other.FNConds); // Force Reallocation of terminal stuff
 
     // SetControlledElement(Other.controlledElement);  // Pointer to target circuit element
-    SetMonitoredElement(Other.MonitoredElement());  // Pointer to target circuit element
+    SetMonitoredElement(Other.MonitoredElement);  // Pointer to target circuit element
 
     ElementTerminal := Other.ElementTerminal;
 end;
@@ -334,13 +335,13 @@ end;
 procedure TESPVLControlObj.RecalcElementData();
 begin
     // Check for existence of monitored element
-    if MonitoredElement() = NIL then
+    if MonitoredElement = NIL then
     begin
         DoSimpleMsg('Monitored Element in "%s" is not set', [FullName()], 372);
         Exit;
     end;
 
-    if ElementTerminal > MonitoredElement().NTerms() then
+    if ElementTerminal > MonitoredElement.NTerms() then
     begin
         DoErrorMsg(Format(_('ESPVLControl: "%s"'), [Name]),
             Format(_('Terminal no. "%d" does not exist.'), [ElementTerminal]),
@@ -349,17 +350,17 @@ begin
     else
     begin
         // Sets name of i-th terminal's connected bus in ESPVLControl's buslist
-        Setbus(1, MonitoredElement().GetBus(ElementTerminal));
+        Setbus(1, MonitoredElement.GetBus(ElementTerminal));
     end;
 end;
 
 procedure TESPVLControlObj.MakePosSequence();
 begin
-    if MonitoredElement() <> NIL then
+    if MonitoredElement <> NIL then
     begin
         FNphases := controlledElement.NPhases;
         SetNConds(FNphases);
-        Setbus(1, MonitoredElement().GetBus(ElementTerminal));
+        Setbus(1, MonitoredElement.GetBus(ElementTerminal));
     end;
     inherited;
 end;
@@ -383,7 +384,7 @@ begin
 
     if FLocalControlListSize > 0 then
     begin
-        S := MonitoredElement().Power(ElementTerminal);  // Power in active terminal
+        S := MonitoredElement.Power(ElementTerminal);  // Power in active terminal
 
         PDiff := S.re * 0.001 - FkWLimit;
 

@@ -66,8 +66,8 @@ public:
     STDMETHOD_(HRESULT, put_LoadsNeedUpdating)(VARIANT_BOOL Value);
     STDMETHOD(get_SolutionInitialized)(VARIANT_BOOL* Value);
     STDMETHOD_(HRESULT, put_SolutionInitialized)(VARIANT_BOOL Value);
-    STDMETHOD(get_SolverOptions)(long* Value);
-    STDMETHOD_(HRESULT, put_SolverOptions)(long Value);
+    STDMETHOD(get_SolverOptions)(unsigned long long* Value);
+    STDMETHOD_(HRESULT, put_SolverOptions)(unsigned long long Value);
     STDMETHOD(get_Iteration)(long* Value);
     STDMETHOD_(HRESULT, put_Iteration)(long Value);
     STDMETHOD_(HRESULT, GetCompressedYMatrix)(VARIANT* ColPtr, VARIANT* RowIdxPtr, VARIANT* cVals);

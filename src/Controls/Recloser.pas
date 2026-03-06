@@ -220,26 +220,30 @@ begin
     PropertyFlags[ord(TProp.GroundDelayed)] := [TPropertyFlag.AllowNone];
 
     PropertyType[ord(TProp.MonitoredObj)] := TPropertyType.DSSObjectReferenceProperty;
-    PropertyOffset[ord(TProp.MonitoredObj)] := PtrInt(@obj.FMonitoredElement);
+    PropertyOffset[ord(TProp.MonitoredObj)] := PtrInt(@obj.MonitoredElement);
     PropertyOffset2[ord(TProp.MonitoredObj)] := 0;
-    PropertyWriteFunction[ord(TProp.MonitoredObj)] := @SetMonitoredElement;
+    PropertyWriteFunction[ord(TProp.MonitoredObj)] := @SetObjMonitoredElement;
     PropertyFlags[ord(TProp.MonitoredObj)] := [TPropertyFlag.WriteByFunction, TPropertyFlag.Required];
     //[TPropertyFlag.CheckForVar]; // not required for general cktelements
 
     PropertyType[ord(TProp.SwitchedObj)] := TPropertyType.DSSObjectReferenceProperty;
     PropertyOffset[ord(TProp.SwitchedObj)] := PtrInt(@obj.controlledElement);
     PropertyOffset2[ord(TProp.SwitchedObj)] := 0;
-    PropertyWriteFunction[ord(TProp.SwitchedObj)] := @SetControlledElement;
+    PropertyWriteFunction[ord(TProp.SwitchedObj)] := @SetObjControlledElement;
     PropertyFlags[ord(TProp.SwitchedObj)] := [TPropertyFlag.WriteByFunction]; 
     //[TPropertyFlag.CheckForVar]; // not required for general cktelements
 
     // integer properties
     PropertyType[ord(TProp.SwitchedTerm)] := TPropertyType.IntegerProperty;
-    PropertyType[ord(TProp.MonitoredTerm)] := TPropertyType.IntegerProperty;
-    PropertyType[ord(TProp.NumFast)] := TPropertyType.IntegerProperty;
     PropertyOffset[ord(TProp.SwitchedTerm)] := PtrInt(@obj.ElementTerminal);
+    PropertyFlags[ord(TProp.SwitchedTerm)] := [TPropertyFlag.NonNegative, TPropertyFlag.NonZero];
+
+    PropertyType[ord(TProp.MonitoredTerm)] := TPropertyType.IntegerProperty;
     PropertyOffset[ord(TProp.MonitoredTerm)] := PtrInt(@obj.MonitoredElementTerminal);
+
+    PropertyType[ord(TProp.NumFast)] := TPropertyType.IntegerProperty;
     PropertyOffset[ord(TProp.NumFast)] := PtrInt(@obj.NumFast);
+    PropertyFlags[ord(TProp.NumFast)] := [TPropertyFlag.NonNegative];
 
     PropertyType[ord(TProp.Shots)] := TPropertyType.IntegerProperty;
     PropertyOffset[ord(TProp.Shots)] := PtrInt(@obj.NumReclose);
@@ -248,15 +252,20 @@ begin
 
     // double properties (default type)
     PropertyOffset[ord(TProp.PhaseTrip)] := PtrInt(@obj.PhaseTrip);
+
     PropertyOffset[ord(TProp.GroundTrip)] := PtrInt(@obj.GroundTrip);
+
     PropertyOffset[ord(TProp.PhaseInst)] := PtrInt(@obj.PhaseInst);
+    PropertyFlags[ord(TProp.PhaseInst)] := [TPropertyFlag.Units_A];
+
     PropertyOffset[ord(TProp.GroundInst)] := PtrInt(@obj.GroundInst);
+    PropertyFlags[ord(TProp.GroundInst)] := [TPropertyFlag.Units_A];
 
     PropertyOffset[ord(TProp.Reset)] := PtrInt(@obj.Resettime);
-    PropertyFlags[ord(TProp.Reset)] := [TPropertyFlag.Units_s];
+    PropertyFlags[ord(TProp.Reset)] := [TPropertyFlag.NonNegative, TPropertyFlag.Units_s];
 
     PropertyOffset[ord(TProp.Delay)] := PtrInt(@obj.DelayTime);
-    PropertyFlags[ord(TProp.Delay)] := [TPropertyFlag.Units_s];
+    PropertyFlags[ord(TProp.Delay)] := [TPropertyFlag.NonNegative, TPropertyFlag.Units_s];
 
     PropertyOffset[ord(TProp.TDPhFast)] := PtrInt(@obj.TDPhFast);
     PropertyOffset[ord(TProp.TDGrFast)] := PtrInt(@obj.TDGrFast);
@@ -281,9 +290,19 @@ end;
 procedure TRecloserObj.PropertySideEffects(Idx: Integer; previousIntVal: Integer; setterFlags: TDSSPropertySetterFlags);
 begin
     case Idx of
+        ord(TProp.SwitchedObj):
+        begin
+            //TODO: should sync here? Current it's done at the end of the edit command/context. Same for some other components.
+        end;
         ord(TProp.MonitoredObj):
+        begin
             // Default the controlled element to the monitored element
-            SetControlledElement(MonitoredElement()); //TODO: This can cause unexpected behavior
+            if MonitoredElement <> ControlledElement then
+            begin
+                SetControlledElement(MonitoredElement); //TODO: This can cause unexpected behavior
+                PropertySideEffects(ord(TProp.SwitchedObj), 0, setterFlags);
+            end;
+        end;
         ord(TProp.MonitoredTerm):
             ElementTerminal := MonitoredElementTerminal; //TODO: This can cause unexpected behavior
         ord(TProp.Normal):
@@ -311,7 +330,7 @@ begin
     ElementTerminal := Other.ElementTerminal;
     SetControlledElement(Other.controlledElement);  // Pointer to target circuit element
 
-    SetMonitoredElement(Other.MonitoredElement());  // Pointer to target circuit element
+    SetMonitoredElement(Other.MonitoredElement);  // Pointer to target circuit element
     MonitoredElementTerminal := Other.MonitoredElementTerminal;  // Pointer to target circuit element
 
     PhaseDelayed := Other.PhaseDelayed;
@@ -406,10 +425,10 @@ procedure TRecloserObj.RecalcElementData();
 begin
     //TODO: still need to warn/error if elements are NIL?
 
-    if MonitoredElement() <> NIL then
+    if MonitoredElement <> NIL then
     begin
-        FNphases := MonitoredElement().NPhases;       // Force number of phases to be same
-        if MonitoredElementTerminal > MonitoredElement().NTerms() then
+        FNphases := MonitoredElement.NPhases;       // Force number of phases to be same
+        if MonitoredElementTerminal > MonitoredElement.NTerms() then
         begin
             DoErrorMsg(Format(_('Recloser: "%s"'), [Name]),
                 Format(_('Terminal no. "%d" does not exist.'), [MonitoredElementTerminal]),
@@ -417,10 +436,10 @@ begin
             Exit;
         end;
         // Sets name of i-th terminal's connected bus in Recloser's buslist
-        Setbus(1, MonitoredElement().GetBus(MonitoredElementTerminal));
+        Setbus(1, MonitoredElement.GetBus(MonitoredElementTerminal));
         // Allocate a buffer bigenough to hold everything from the monitored element
-        ReAllocMem(cBuffer, SizeOF(cbuffer[1]) * MonitoredElement().Yorder);
-        CondOffset := (MonitoredElementTerminal - 1) * MonitoredElement().NConds(); // for speedy sampling
+        ReAllocMem(cBuffer, SizeOf(Complex) * MonitoredElement.Yorder);
+        CondOffset := (MonitoredElementTerminal - 1) * MonitoredElement.NConds(); // for speedy sampling
     end;
 
     // Check for existence of Controlled Element
@@ -461,14 +480,14 @@ end;
 
 procedure TRecloserObj.MakePosSequence();
 begin
-    if MonitoredElement() <> NIL then
+    if MonitoredElement <> NIL then
     begin
-        FNphases := MonitoredElement().NPhases;
+        FNphases := MonitoredElement.NPhases;
         SetNConds(FNphases);
-        Setbus(1, MonitoredElement().GetBus(ElementTerminal));
+        Setbus(1, MonitoredElement.GetBus(ElementTerminal));
         // Allocate a buffer bigenough to hold everything from the monitored element
-        ReAllocMem(cBuffer, SizeOF(cbuffer[1]) * MonitoredElement().Yorder);
-        CondOffset := (ElementTerminal - 1) * MonitoredElement().NConds(); // for speedy sampling
+        ReAllocMem(cBuffer, SizeOF(cbuffer[1]) * MonitoredElement.Yorder);
+        CondOffset := (ElementTerminal - 1) * MonitoredElement.NConds(); // for speedy sampling
     end;
     inherited;
 end;
@@ -545,7 +564,7 @@ begin
     else
         FPresentState := CTRL_OPEN;
 
-    if MonitoredElement() = NIL then
+    if MonitoredElement = NIL then
     begin
         DoSimpleMsg('Required property MonitoredObj is not defined for "%s".', [FullName()], 9894);
         DSS.SetSolutionAbort(true);
@@ -574,7 +593,7 @@ begin
         PhaseTime := -1.0;  // No trip
 
         // Check largest Current of all phases of monitored element
-        MonitoredElement().GetCurrents(cBuffer);
+        MonitoredElement.GetCurrents(cBuffer);
 
         // Check Ground Trip, if any
         if GroundCurve <> NIL then

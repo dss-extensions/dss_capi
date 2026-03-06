@@ -385,7 +385,7 @@ begin
     for idx := 0 to High(Cmds) do
     begin
         nextIdx := Min(idx + 1, High(Cmds));
-        if (Cmds[idx + 1] = -50) or (Cmds[idx] = -50) then // it's the begining of an equation
+        if (Cmds[nextIdx] = -50) or (Cmds[idx] = -50) then // it's the begining of an equation
         begin
             if (Cmds[idx] <> -50) then // The index
             begin

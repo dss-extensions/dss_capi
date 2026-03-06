@@ -1,6 +1,6 @@
 [
     uuid(C924B0F8-18C2-11F0-A417-C87F5452571C),
-    version(1.0),
+    version(1.1),
     helpstring("DSS-Extensions COM Bridge for DSS Engines (AltDSS, OpenDSS-C, OpenDSS Delphi)")
 ]
 library DSSExtensions
@@ -185,7 +185,12 @@ library DSSExtensions
         dssCompatSkipSideEffects = 0x00000040,
         dssCompatMonitorHeader = 0x00000080,
         dssCompatInvControlDeltaV = 0x00000100,
-        dssCompatPermissiveProperties = 0x00000200
+        dssCompatPermissiveProperties = 0x00000200,
+        dssCompatDontResetYPrimInvalid = 0x00000400,
+        dssCompatLegacySMARTDS = 0x00000800,
+        dssCompatStatefulCurves = 0x00001000,
+        dssCompatLegacyLineModel = 0x00002000,
+        dssCompatFutureFeatures = 0x00004000
     } DSSCompatFlags;
 
     typedef [
@@ -1683,7 +1688,7 @@ library DSSExtensions
         HRESULT Units([out, retval] long* Value);
         [id(0x000000ce), propput]
         HRESULT Units([in] long Value);
-        [id(0x000000cf), propget, helpstring("Delivers the rating for the current season (in Amps)  if the SeasonalRatings option is active")]
+        [id(0x000000cf), propget, helpstring("Delivers the rating for the current season (in amperes)  if the SeasonalRatings option is active")]
         HRESULT SeasonRating([out, retval] double* Value);
 
         // Added on DSS-Extensions (API Extensions)
@@ -2205,17 +2210,13 @@ library DSSExtensions
         HRESULT First([out, retval] long* Value);
         [id(0x000000cc), propget, helpstring("Sets the next SwtControl active. Returns 0 if no more.")]
         HRESULT Next([out, retval] long* Value);
-        [id(0x000000cd), propget, helpstring("Open or Close the switch. No effect if switch is locked.  However, Reset removes any lock and then closes the switch (shelf state).")]
-        HRESULT Action([out, retval] ActionCodes* Value);
-        [id(0x000000cd), propput, helpstring("Open or Close the switch. No effect if switch is locked.  However, Reset removes any lock and then closes the switch (shelf state).")]
-        HRESULT Action([in] ActionCodes Value);
         [id(0x000000ce), propget, helpstring("The lock prevents both manual and automatic switch operation.")]
         HRESULT IsLocked([out, retval] VARIANT_BOOL* Value);
         [id(0x000000ce), propput, helpstring("The lock prevents both manual and automatic switch operation.")]
         HRESULT IsLocked([in] VARIANT_BOOL Value);
-        [id(0x000000cf), propget, helpstring("Time delay [s] betwen arming and opening or closing the switch.  Control may reset before actually operating the switch.")]
+        [id(0x000000d6), propget, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** This property is deprecated and does not impact the simulation. States are set immediately through state property or Open/Close functions.\n**Original:** Time delay [s] betwen arming and opening or closing the switch.  Control may reset before actually operating the switch.")]
         HRESULT Delay([out, retval] double* Value);
-        [id(0x000000cf), propput, helpstring("Time delay [s] betwen arming and opening or closing the switch.  Control may reset before actually operating the switch.")]
+        [id(0x000000d6), propput, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** This property is deprecated and does not impact the simulation. States are set immediately through state property or Open/Close functions.\n**Original:** Time delay [s] betwen arming and opening or closing the switch.  Control may reset before actually operating the switch.")]
         HRESULT Delay([in] double Value);
         [id(0x000000d0), propget, helpstring("Full name of the switched element.")]
         HRESULT SwitchedObj([out, retval] BSTR* Value);
@@ -2227,22 +2228,36 @@ library DSSExtensions
         HRESULT SwitchedTerm([in] long Value);
         [id(0x000000d2), propget]
         HRESULT Count([out, retval] long* Value);
-        [id(0x000000d3), propget, helpstring("Get Normal state of switch")]
-        HRESULT NormalState([out, retval] ActionCodes* Value);
-        [id(0x000000d3), propput, helpstring("Get Normal state of switch")]
-        HRESULT NormalState([in] ActionCodes Value);
-        [id(0x000000d4), propget, helpstring("Force switch to specified state")]
-        HRESULT State([out, retval] ActionCodes* Value);
-        [id(0x000000d4), propput, helpstring("Force switch to specified state")]
-        HRESULT State([in] ActionCodes Value);
+        [id(0x000000d3), propget, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Array of strings indicating the normal state of each phase of the switch.\n**Original:** Normal state of the switch")] // AltDSS element type: BSTR
+        HRESULT NormalState([out, retval] VARIANT* Value);
+        [id(0x000000d3), propput, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Array of strings indicating the normal state of each phase of the switch.\n**Original:** Normal state of the switch")] // AltDSS element type: BSTR
+        HRESULT NormalState([in] VARIANT Value);
+        [id(0x000000d4), propget, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Array of strings indicating the state of each phase of the switch.\n**Original:** Force switch to specified state")] // AltDSS element type: BSTR
+        HRESULT State([out, retval] VARIANT* Value);
+        [id(0x000000d4), propput, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Array of strings indicating the state of each phase of the switch.\n**Original:** Force switch to specified state")] // AltDSS element type: BSTR
+        HRESULT State([in] VARIANT Value);
         [id(0x000000d5), helpstring("Force a reset of this switch to NormalState, unlocked. Unlocks switch and calls Reset function.")]
         HRESULT Reset();
+        [id(0x000000cd), helpstring("Manual opening of all phases of the switch.")]
+        HRESULT Open();
+        [id(0x000000cf), helpstring("Close all phases of the switch.")]
+        HRESULT Close();
+        [id(0x000000d7), propget, helpstring("Switch continuous rated current in amperes. **Note:** Introduced in EPRI's OpenDSS 11, but the value is not used internally for either power flow or reporting. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT RatedCurrent([out, retval] double* Value);
+        [id(0x000000d7), propput, helpstring("Switch continuous rated current in amperes. **Note:** Introduced in EPRI's OpenDSS 11, but the value is not used internally for either power flow or reporting. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT RatedCurrent([in] double Value);
 
         // Added on DSS-Extensions (API Extensions)
         [id(0x00000a01), propget, helpstring("Get/Set active SwtControl by index.  1..Count **(API Extension)**")]
         HRESULT idx([out, retval] long* Value);
         [id(0x00000a01), propput, helpstring("Get/Set SwtControl by index.  1..Count **(API Extension)**")]
         HRESULT idx([in] long Value);
+
+        // Preserved on DSS-Extensions (API Extensions)
+        [id(0x00000a02), propget, helpstring("Open or Close the switch. No effect if switch is locked.  However, Reset removes any lock and then closes the switch (shelf state).\n**WARNING:** removed in EPRI's OpenDSS 11.")]
+        HRESULT Action([out, retval] ActionCodes* Value);
+        [id(0x00000a02), propput, helpstring("Open or Close the switch. No effect if switch is locked.  However, Reset removes any lock and then closes the switch (shelf state).\n**WARNING:** removed in EPRI's OpenDSS 11.")]
+        HRESULT Action([in] ActionCodes Value);
     };
 
     [
@@ -2867,22 +2882,22 @@ library DSSExtensions
         HRESULT Shots([in] long Value);
         [id(0x000000d4), propget, helpstring("Variant Array of Doubles: reclose intervals, s, between shots.")]
         HRESULT RecloseIntervals([out, retval] VARIANT* Value);
-        [id(0x000000d5), propget, helpstring("Phase trip curve multiplier or actual amps")]
-        HRESULT PhaseTrip([out, retval] double* Value);
-        [id(0x000000d5), propput, helpstring("Phase trip curve multiplier or actual amps")]
-        HRESULT PhaseTrip([in] double Value);
-        [id(0x000000d6), propget, helpstring("Phase instantaneous curve multipler or actual amps")]
-        HRESULT PhaseInst([out, retval] double* Value);
-        [id(0x000000d6), propput, helpstring("Phase instantaneous curve multipler or actual amps")]
-        HRESULT PhaseInst([in] double Value);
-        [id(0x000000d7), propget, helpstring("Ground (3I0) trip multiplier or actual amps")]
-        HRESULT GroundTrip([out, retval] double* Value);
-        [id(0x000000d7), propput, helpstring("Ground (3I0) trip multiplier or actual amps")]
-        HRESULT GroundTrip([in] double Value);
-        [id(0x000000d8), propget, helpstring("Ground (3I0) instantaneous trip setting - curve multipler or actual amps.")]
-        HRESULT GroundInst([out, retval] double* Value);
-        [id(0x000000d8), propput, helpstring("Ground (3I0) instantaneous trip setting - curve multipler or actual amps.")]
-        HRESULT GroundInst([in] double Value);
+        [id(0x000000d5), propget, helpstring("Multiplier for the phase fast TCC curve.\n**Note:** Introduced in EPRI's OpenDSS 11. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT PhFastPickup([out, retval] double* Value);
+        [id(0x000000d5), propput, helpstring("Multiplier for the phase fast TCC curve.\n**Note:** Introduced in EPRI's OpenDSS 11. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT PhFastPickup([in] double Value);
+        [id(0x000000d6), propget, helpstring("Actual amperes for instantaneous phase trip which is assumed to happen in 0.01 sec + Mechanical Delay Time. Default is 0.0, which signifies no inst trip.\n**Note:** Introduced in EPRI's OpenDSS 11. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT PhInst([out, retval] double* Value);
+        [id(0x000000d6), propput, helpstring("Actual amperes for instantaneous phase trip which is assumed to happen in 0.01 sec + Mechanical Delay Time. Default is 0.0, which signifies no inst trip.\n**Note:** Introduced in EPRI's OpenDSS 11. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT PhInst([in] double Value);
+        [id(0x000000d7), propget, helpstring("Multiplier for the ground fast TCC curve.\n**Note:** Introduced in EPRI's OpenDSS 11. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT GndFastPickup([out, retval] double* Value);
+        [id(0x000000d7), propput, helpstring("Multiplier for the ground fast TCC curve.\n**Note:** Introduced in EPRI's OpenDSS 11. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT GndFastPickup([in] double Value);
+        [id(0x000000d8), propget, helpstring("Actual amperes for instantaneous ground trip which is assumed to happen in 0.01 sec + Mechanical Delay Time. Default is 0.0, which signifies no inst trip.\n**Note:** Introduced in EPRI's OpenDSS 11. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT GndInst([out, retval] double* Value);
+        [id(0x000000d8), propput, helpstring("Actual amperes for instantaneous ground trip which is assumed to happen in 0.01 sec + Mechanical Delay Time. Default is 0.0, which signifies no inst trip.\n**Note:** Introduced in EPRI's OpenDSS 11. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT GndInst([in] double Value);
         [id(0x000000d9), helpstring("Open recloser's controlled element and lock out the recloser.")]
         HRESULT Open();
         [id(0x000000da), helpstring("Close the switched object controlled by the recloser. Resets recloser to first operation.")]
@@ -2893,14 +2908,48 @@ library DSSExtensions
         HRESULT idx([in] long Value);
         [id(0x000000dc), helpstring("Reset recloser to normal state. If open, lock out the recloser. If closed, resets recloser to first operation.  ")]
         HRESULT Reset();
-        [id(0x000000dd), propget, helpstring("Get normal state of recloser.")]
-        HRESULT NormalState([out, retval] ActionCodes* Value);
-        [id(0x000000dd), propput, helpstring("Get normal state of recloser.")]
-        HRESULT NormalState([in] ActionCodes Value);
-        [id(0x000000de), propget, helpstring("Get/Set present state of recloser. If set to open, open recloser's controlled element and lock out the recloser. If set to close, close recloser's controlled element and resets recloser to first operation.")]
-        HRESULT State([out, retval] ActionCodes* Value);
-        [id(0x000000de), propput, helpstring("Get/Set present state of recloser. If set to open, open recloser's controlled element and lock out the recloser. If set to close, close recloser's controlled element and resets recloser to first operation.")]
-        HRESULT State([in] ActionCodes Value);
+        [id(0x000000dd), propget, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Array of strings indicating the normal state of each phase of the recloser.\n**Original:** Normal state of the recloser.")] // AltDSS element type: BSTR
+        HRESULT NormalState([out, retval] VARIANT* Value);
+        [id(0x000000dd), propput, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Array of strings indicating the normal state of each phase of the recloser.\n**Original:** Normal state of the recloser.")] // AltDSS element type: BSTR
+        HRESULT NormalState([in] VARIANT Value);
+        [id(0x000000de), propget, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Array of strings indicating the state of each phase of the recloser.\n**Original:** Get/Set present state of recloser. If set to open, open recloser's controlled element and lock out the recloser. If set to close, close recloser's controlled element and resets recloser to first operation.")] // AltDSS element type: BSTR
+        HRESULT State([out, retval] VARIANT* Value);
+        [id(0x000000de), propput, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Array of strings indicating the state of each phase of the recloser.\n**Original:** Get/Set present state of recloser. If set to open, open recloser's controlled element and lock out the recloser. If set to close, close recloser's controlled element and resets recloser to first operation.")] // AltDSS element type: BSTR
+        HRESULT State([in] VARIANT Value);
+        [id(0x000000df), propget, helpstring("Multiplier for the phase slow TCC curve.\n**Note:** Introduced in EPRI's OpenDSS 11. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT PhSlowPickup([out, retval] double* Value);
+        [id(0x000000df), propput, helpstring("Multiplier for the phase slow TCC curve.\n**Note:** Introduced in EPRI's OpenDSS 11. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT PhSlowPickup([in] double Value);
+        [id(0x000000e0), propget, helpstring("Multiplier for the ground slow TCC curve.\n**Note:** Introduced in EPRI's OpenDSS 11. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT GndSlowPickup([out, retval] double* Value);
+        [id(0x000000e0), propput, helpstring("Multiplier for the ground slow TCC curve.\n**Note:** Introduced in EPRI's OpenDSS 11. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT GndSlowPickup([in] double Value);
+        [id(0x000000e1), propget, helpstring("Recloser continous rated current in amperes.\n**Note:** Introduced in EPRI's OpenDSS 11, but the value is not used internally for either power flow or reporting. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT RatedCurrent([out, retval] double* Value);
+        [id(0x000000e1), propput, helpstring("Recloser continous rated current in amperes.\n**Note:** Introduced in EPRI's OpenDSS 11, but the value is not used internally for either power flow or reporting. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT RatedCurrent([in] double Value);
+        [id(0x000000e2), propget, helpstring("Recloser rated interrupting current in amperes.\n**Note:** Introduced in EPRI's OpenDSS 11, but the value is not used internally for either power flow or reporting. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT InterruptingRating([out, retval] double* Value);
+        [id(0x000000e2), propput, helpstring("Recloser rated interrupting current in amperes.\n**Note:** Introduced in EPRI's OpenDSS 11, but the value is not used internally for either power flow or reporting. In AltDSS 0.15, requires FutureFeatures.")]
+        HRESULT InterruptingRating([in] double Value);
+
+        // Preserved on DSS-Extensions (API Extensions)
+        [id(0x00000a01), propget, helpstring("Phase trip curve multiplier or actual amperes.\n**WARNING:** Removed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures. See PhFastPickup and PhSlowPickup.")]
+        HRESULT PhaseTrip([out, retval] double* Value);
+        [id(0x00000a01), propput, helpstring("Phase trip curve multiplier or actual amperes.\n**WARNING:** Removed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures. See PhFastPickup and PhSlowPickup.")]
+        HRESULT PhaseTrip([in] double Value);
+        [id(0x00000a02), propget, helpstring("Phase instantaneous curve multipler or actual amperes.\n**WARNING:** Removed in EPRI's OpenDSS 11 (renamed to PhInst); kept on AltDSS 0.15 even with FutureFeatures for the time being.")]
+        HRESULT PhaseInst([out, retval] double* Value);
+        [id(0x00000a02), propput, helpstring("Phase instantaneous curve multipler or actual amperes.\n**WARNING:** Removed in EPRI's OpenDSS 11 (renamed to PhInst); kept on AltDSS 0.15 even with FutureFeatures for the time being.")]
+        HRESULT PhaseInst([in] double Value);
+        [id(0x00000a03), propget, helpstring("Ground (3I0) trip multiplier or actual amperes.\n**WARNING:** Removed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures. See GndFastPickup and GndSlowPickup.")]
+        HRESULT GroundTrip([out, retval] double* Value);
+        [id(0x00000a03), propput, helpstring("Ground (3I0) trip multiplier or actual amperes.\n**WARNING:** Removed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures. See GndFastPickup and GndSlowPickup.")]
+        HRESULT GroundTrip([in] double Value);
+        [id(0x00000a04), propget, helpstring("Ground (3I0) instantaneous trip setting - curve multipler or actual amperes.\n**WARNING:** Removed in EPRI's OpenDSS 11 (renamed to GndInst); kept on AltDSS 0.15 even with FutureFeatures for the time being.")]
+        HRESULT GroundInst([out, retval] double* Value);
+        [id(0x00000a04), propput, helpstring("Ground (3I0) instantaneous trip setting - curve multipler or actual amperes.\n**WARNING:** Removed in EPRI's OpenDSS 11 (renamed to GndInst); kept on AltDSS 0.15 even with FutureFeatures for the time being.")]
+        HRESULT GroundInst([in] double Value);
     };
 
     [
@@ -2943,28 +2992,28 @@ library DSSExtensions
         HRESULT SwitchedObj([out, retval] BSTR* Value);
         [id(0x000000d0), propput, helpstring("Full name of element that will be switched when relay trips.")]
         HRESULT SwitchedObj([in] BSTR Value);
-        [id(0x000000d1), propget]
+        [id(0x000000d1), propget, helpstring("Terminal number of the controlled device being switched by the Relay.")]
         HRESULT SwitchedTerm([out, retval] long* Value);
-        [id(0x000000d1), propput]
+        [id(0x000000d1), propput, helpstring("Terminal number of the controlled device being switched by the Relay.")]
         HRESULT SwitchedTerm([in] long Value);
         [id(0x000000d2), propget, helpstring("Get/Set active Relay by index into the Relay list. 1..Count")]
         HRESULT idx([out, retval] long* Value);
         [id(0x000000d2), propput, helpstring("Get/Set active Relay by index into the Relay list. 1..Count")]
         HRESULT idx([in] long Value);
-        [id(0x000000d3), helpstring("Open relay's controlled element and lock out the relay.")]
+        [id(0x000000d3), helpstring("Open (all phases of) the relay's controlled element and lock out the relay.")]
         HRESULT Open();
-        [id(0x000000d4), helpstring("Close the switched object controlled by the relay. Resets relay to first operation.")]
+        [id(0x000000d4), helpstring("Close (all phases of) the switched object controlled by the relay. Resets relay to first operation.")]
         HRESULT Close();
         [id(0x000000d5), helpstring("Reset relay to normal state. If open, lock out the relay. If closed, resets relay to first operation.  ")]
         HRESULT Reset();
-        [id(0x000000d6), propget, helpstring("Get/Set present state of relay. If set to open, open relay's controlled element and lock out the relay. If set to close, close relay's controlled element and resets relay to first operation.")]
-        HRESULT State([out, retval] ActionCodes* Value);
-        [id(0x000000d6), propput, helpstring("Get/Set present state of relay. If set to open, open relay's controlled element and lock out the relay. If set to close, close relay's controlled element and resets relay to first operation.")]
-        HRESULT State([in] ActionCodes Value);
-        [id(0x000000d7), propget, helpstring("Get normal state of relay.")]
-        HRESULT NormalState([out, retval] ActionCodes* Value);
-        [id(0x000000d7), propput, helpstring("Get normal state of relay.")]
-        HRESULT NormalState([in] ActionCodes Value);
+        [id(0x000000d6), propget, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Array of strings indicating the state of each phase of the element controlled by the relay.\n**Original:** Get/Set present state of relay. If set to open, open relay's controlled element and lock out the relay. If set to close, close relay's controlled element and resets relay to first operation.")] // AltDSS element type: BSTR
+        HRESULT State([out, retval] VARIANT* Value);
+        [id(0x000000d6), propput, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Array of strings indicating the state of each phase of the element controlled by the relay.\n**Original:** Get/Set present state of relay. If set to open, open relay's controlled element and lock out the relay. If set to close, close relay's controlled element and resets relay to first operation.")] // AltDSS element type: BSTR
+        HRESULT State([in] VARIANT Value);
+        [id(0x000000d7), propget, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Array of strings indicating the normal state of each phase of the relay.\n**Original:** Normal state of the relay.")] // AltDSS element type: BSTR
+        HRESULT NormalState([out, retval] VARIANT* Value);
+        [id(0x000000d7), propput, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Array of strings indicating the normal state of each phase of the relay.\n**Original:** Normal state of the relay.")] // AltDSS element type: BSTR
+        HRESULT NormalState([in] VARIANT Value);
     };
 
     [
@@ -3189,9 +3238,9 @@ library DSSExtensions
         HRESULT TCCcurve([out, retval] BSTR* Value);
         [id(0x000000d2), propput, helpstring("Name of the TCCcurve object that determines fuse blowing.")]
         HRESULT TCCcurve([in] BSTR Value);
-        [id(0x000000d3), propget, helpstring("Fuse continuous rated current in Amps. Defaults to 0. Not used internally for either power flow or reporting.")]
+        [id(0x000000d3), propget, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Fuse continuous rated current in amperes. Defaults to 0. Not used internally for either power flow or reporting.\n**Original:** Multiplier or actual amperes for the TCC curve object.")]
         HRESULT RatedCurrent([out, retval] double* Value);
-        [id(0x000000d3), propput, helpstring("Fuse continuous rated current in Amps. Defaults to 0. Not used internally for either power flow or reporting.")]
+        [id(0x000000d3), propput, helpstring("**WARNING:** Changed in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.\n**New version:** Fuse continuous rated current in amperes. Defaults to 0. Not used internally for either power flow or reporting.\n**Original:** Multiplier or actual amperes for the TCC curve object.")]
         HRESULT RatedCurrent([in] double Value);
         [id(0x000000d4), propget, helpstring("A fixed delay time in seconds added to the fuse blowing time determined by the TCC curve. Default is 0.")]
         HRESULT Delay([out, retval] double* Value);
@@ -3219,13 +3268,13 @@ library DSSExtensions
         HRESULT NormalState([out, retval] VARIANT* Value);
         [id(0x000000dc), propput, helpstring("Variant array of strings indicating the normal state of each phase of the fuse. 0-based array.")] // AltDSS element type: BSTR
         HRESULT NormalState([in] VARIANT Value);
-        [id(0x000000dd), propget, helpstring("Multiplier for the phase TCC curve. Defaults to 1.0.")]
+        [id(0x000000dd), propget, helpstring("Multiplier for the phase TCC curve. Defaults to 1.0.\n**Note:** Introduced in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.")]
         HRESULT CurveMultiplier([out, retval] double* Value);
-        [id(0x000000dd), propput, helpstring("Multiplier for the phase TCC curve. Defaults to 1.0.")]
+        [id(0x000000dd), propput, helpstring("Multiplier for the phase TCC curve. Defaults to 1.0.\n**Note:** Introduced in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures.")]
         HRESULT CurveMultiplier([in] double Value);
-        [id(0x000000de), propget, helpstring("Fuse rated interrupting current in Amps. Defaults to 0. Not used internally for either power flow or reporting.")]
+        [id(0x000000de), propget, helpstring("Fuse rated interrupting current in amperes.\n**Note:** Introduced in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures, but the value is not used internally for either power flow or reporting.")]
         HRESULT InterruptingRating([out, retval] double* Value);
-        [id(0x000000de), propput, helpstring("Fuse rated interrupting current in Amps. Defaults to 0. Not used internally for either power flow or reporting.")]
+        [id(0x000000de), propput, helpstring("Fuse rated interrupting current in amperes.\n**Note:** Introduced in EPRI's OpenDSS 11 and AltDSS 0.15 with FutureFeatures, but the value is not used internally for either power flow or reporting.")]
         HRESULT InterruptingRating([in] double Value);        
     };
 
@@ -3257,9 +3306,9 @@ library DSSExtensions
         HRESULT Name([out, retval] BSTR* Value);
         [id(0x000000cd), propput, helpstring("Get name of active ISOURCE")]
         HRESULT Name([in] BSTR Value);
-        [id(0x000000ce), propget, helpstring("Get the magnitude of the ISOURCE in amps")]
+        [id(0x000000ce), propget, helpstring("Get the magnitude of the ISOURCE in amperes")]
         HRESULT Amps([out, retval] double* Value);
-        [id(0x000000ce), propput, helpstring("Get the magnitude of the ISOURCE in amps")]
+        [id(0x000000ce), propput, helpstring("Get the magnitude of the ISOURCE in amperes")]
         HRESULT Amps([in] double Value);
         [id(0x000000cf), propget, helpstring("Phase angle for ISOURCE, degrees")]
         HRESULT AngleDeg([out, retval] double* Value);
@@ -4160,9 +4209,9 @@ library DSSExtensions
         HRESULT SolutionInitialized([in] VARIANT_BOOL Value);
         
         [id(0x0000000d), propget, helpstring("")]
-        HRESULT SolverOptions([out, retval] long* Value);
+        HRESULT SolverOptions([out, retval] unsigned long long* Value);
         [id(0x0000000d), propput, helpstring("")]
-        HRESULT SolverOptions([in] long Value);
+        HRESULT SolverOptions([in] unsigned long long Value);
         [id(0x0000000e), propget, helpstring("")]
         HRESULT Iteration([out, retval] long* Value);
         [id(0x0000000e), propput, helpstring("")]

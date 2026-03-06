@@ -903,8 +903,8 @@ begin
     // Setting the terminal of the InvControl device to same as the 1st PVSystem/Storage element
     // This sets it to a realistic value to avoid crashes later
     begin
-        SetMonitoredElement(TInvBasedPCE(FDERPointerList.Get(1)));   // Set MonitoredElement() to 1st elemnent in list
-        Setbus(1, MonitoredElement().FirstBus());
+        SetMonitoredElement(TInvBasedPCE(FDERPointerList.Get(1)));   // Set MonitoredElement to 1st elemnent in list
+        Setbus(1, MonitoredElement.FirstBus());
     end;
 
     for i := 1 to FDERPointerList.Count do
@@ -950,15 +950,15 @@ begin
         RecalcElementData();
     FNphases := 3;
     SetNConds(3);
-    Setbus(1, MonitoredElement().GetBus(ElementTerminal));
+    Setbus(1, MonitoredElement.GetBus(ElementTerminal));
 
     if FDERPointerList.Count > 0 then
     // Setting the terminal of the InvControl device to same as the 1st PVSystem/Storage element
     //  This sets it to a realistic value to avoid crashes later 
     begin
-        SetMonitoredElement(TInvBasedPCE(FDERPointerList.Get(1)));   // Set MonitoredElement() to 1st PVSystem/Storage in list
-        Setbus(1, MonitoredElement().FirstBus());
-        FNphases := MonitoredElement().NPhases;
+        SetMonitoredElement(TInvBasedPCE(FDERPointerList.Get(1)));   // Set MonitoredElement to 1st PVSystem/Storage in list
+        Setbus(1, MonitoredElement.FirstBus());
+        FNphases := MonitoredElement.NPhases;
         SetNConds(Nphases);
     end;
     inherited;

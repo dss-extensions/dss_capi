@@ -156,7 +156,7 @@ STDMETHODIMP CYMatrix::put_SolutionInitialized(VARIANT_BOOL Value)
     return AltDSS_COM_CheckError();
 }
 
-STDMETHODIMP CYMatrix::get_SolverOptions(long* Value)
+STDMETHODIMP CYMatrix::get_SolverOptions(unsigned long long* Value)
 {
     if (Value == nullptr)
     {
@@ -166,9 +166,9 @@ STDMETHODIMP CYMatrix::get_SolverOptions(long* Value)
     return AltDSS_COM_CheckError();
 }
 
-STDMETHODIMP CYMatrix::put_SolverOptions(long Value)
+STDMETHODIMP CYMatrix::put_SolverOptions(unsigned long long Value)
 {
-    dss_capi.YMatrix_Set_SolverOptions(dss_capi_ctx, static_cast<int32_t>(Value));
+    dss_capi.YMatrix_Set_SolverOptions(dss_capi_ctx, Value);
     return AltDSS_COM_CheckError();
 }
 

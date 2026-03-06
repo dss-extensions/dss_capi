@@ -1,5 +1,5 @@
 
-// SPDX-FileCopyrightText: (C) 2024-2025 Paulo Meira & contributors to DSS-Extensions
+// SPDX-FileCopyrightText: (C) 2024-2026 Paulo Meira & contributors to DSS-Extensions
 // SPDX-License-Identifier: LGPL-3.0-only
 // 
 // COM_Reclosers.h : Declaration of CReclosers
@@ -69,6 +69,31 @@ public:
     STDMETHOD(get_Shots)(long* Value);
     STDMETHOD_(HRESULT, put_Shots)(long Value);
     STDMETHOD(get_RecloseIntervals)(VARIANT* Value);
+    STDMETHOD(get_PhFastPickup)(double* Value);
+    STDMETHOD_(HRESULT, put_PhFastPickup)(double Value);
+    STDMETHOD(get_PhInst)(double* Value);
+    STDMETHOD_(HRESULT, put_PhInst)(double Value);
+    STDMETHOD(get_GndFastPickup)(double* Value);
+    STDMETHOD_(HRESULT, put_GndFastPickup)(double Value);
+    STDMETHOD(get_GndInst)(double* Value);
+    STDMETHOD_(HRESULT, put_GndInst)(double Value);
+    STDMETHOD(Open)();
+    STDMETHOD(Close)();
+    STDMETHOD(get_idx)(long* Value);
+    STDMETHOD_(HRESULT, put_idx)(long Value);
+    STDMETHOD(Reset)();
+    STDMETHOD(get_NormalState)(VARIANT* Value);
+    STDMETHOD_(HRESULT, put_NormalState)(VARIANT Value);
+    STDMETHOD(get_State)(VARIANT* Value);
+    STDMETHOD_(HRESULT, put_State)(VARIANT Value);
+    STDMETHOD(get_PhSlowPickup)(double* Value);
+    STDMETHOD_(HRESULT, put_PhSlowPickup)(double Value);
+    STDMETHOD(get_GndSlowPickup)(double* Value);
+    STDMETHOD_(HRESULT, put_GndSlowPickup)(double Value);
+    STDMETHOD(get_RatedCurrent)(double* Value);
+    STDMETHOD_(HRESULT, put_RatedCurrent)(double Value);
+    STDMETHOD(get_InterruptingRating)(double* Value);
+    STDMETHOD_(HRESULT, put_InterruptingRating)(double Value);
     STDMETHOD(get_PhaseTrip)(double* Value);
     STDMETHOD_(HRESULT, put_PhaseTrip)(double Value);
     STDMETHOD(get_PhaseInst)(double* Value);
@@ -77,15 +102,6 @@ public:
     STDMETHOD_(HRESULT, put_GroundTrip)(double Value);
     STDMETHOD(get_GroundInst)(double* Value);
     STDMETHOD_(HRESULT, put_GroundInst)(double Value);
-    STDMETHOD(Open)();
-    STDMETHOD(Close)();
-    STDMETHOD(get_idx)(long* Value);
-    STDMETHOD_(HRESULT, put_idx)(long Value);
-    STDMETHOD(Reset)();
-    STDMETHOD(get_NormalState)(ActionCodes* Value);
-    STDMETHOD_(HRESULT, put_NormalState)(ActionCodes Value);
-    STDMETHOD(get_State)(ActionCodes* Value);
-    STDMETHOD_(HRESULT, put_State)(ActionCodes Value);
 };
 
 OBJECT_ENTRY_AUTO(__uuidof(Reclosers), CReclosers)

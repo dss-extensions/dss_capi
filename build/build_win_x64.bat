@@ -4,7 +4,7 @@
 if not exist lib\win_x64 ( mkdir lib\win_x64 )
 python src\classic_to_ctx.py
 
-where /q fpc
+where fpc
 if errorlevel 1 (
     if exist c:\lazarus\fpc\3.2.2\bin\x86_64-win64\fpc.exe (
         set "PATH=%PATH%;c:\lazarus\fpc\3.2.2\bin\x86_64-win64"
@@ -15,13 +15,13 @@ if errorlevel 1 (
 )
 
 IF DEFINED DSS_CAPI_BUILD_CMAKE (
-    cmake . -DDSS_EXTENSIONS=ON -DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Release -B build/cmake -DUSE_SYSTEM_EIGEN=OFF -DUSE_SYSTEM_SUITESPARSE=OFF -DBUILD_KLUSOLVEX=OFF
-    cmake --build build/cmake --config Release -j
+    cmake . -DDSS_EXTENSIONS=ON -DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Release -B build/cmake-win -DUSE_SYSTEM_EIGEN=OFF -DUSE_SYSTEM_SUITESPARSE=OFF -DBUILD_KLUSOLVEX=OFF
+    cmake --build build/cmake-win --config Release -j
 
     REM TODO: if we decide to build OpenDSS-C here, share any downloads from build/cmake to build/cmake-debug
 
-    cmake . -DDSS_EXTENSIONS=ON -DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Debug -B build/cmake-debug -DUSE_SYSTEM_EIGEN=OFF -DUSE_SYSTEM_SUITESPARSE=OFF -DBUILD_KLUSOLVEX=OFF
-    cmake --build build/cmake-debug --config Debug -j
+    cmake . -DDSS_EXTENSIONS=ON -DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Debug -B build/cmake-win-debug -DUSE_SYSTEM_EIGEN=OFF -DUSE_SYSTEM_SUITESPARSE=OFF -DBUILD_KLUSOLVEX=OFF
+    cmake --build build/cmake-win-debug --config Debug -j
 )
 
 rd /s /q build\units_x64
@@ -29,7 +29,7 @@ mkdir .\build\units_x64
 fpc -Px86_64 @src\windows-x64.cfg -B src\altdss_capi.pas
 if errorlevel 1 exit /B 1
 if exist lib\win_x64\altdss_capi.dll (
-    where /q dumpbin
+    where dumpbin
     if errorlevel 1 (
         echo WARNING: dumpbin.exe is not in your path. Be sure to run this script on 
         echo          the "Developer Command Prompt for VS 2019" or the 
@@ -58,7 +58,7 @@ mkdir .\build\units_x64_dbg
 fpc -Px86_64 @src\windows-x64-dbg.cfg -B src\altdss_capid.pas
 if errorlevel 1 exit /B 1
 if exist lib\win_x64\altdss_capid.dll (
-    where /q dumpbin
+    where dumpbin
     if errorlevel 1 (
         echo WARNING: dumpbin.exe is not in your path. Be sure to run this script on 
         echo          the "Developer Command Prompt for VS 2019" or the 
@@ -78,7 +78,7 @@ if exist lib\win_x64\altdss_capid.dll (
     del /s lib\win_x64\altdss_capid.def
     del /s lib\win_x64\exports.txt
     
-    where /q cv2pdb
+    where cv2pdb
     if errorlevel 1 (
         echo WARNING: cv2pdb not found, PDB file will not be created.
     ) else (

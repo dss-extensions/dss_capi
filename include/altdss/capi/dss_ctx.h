@@ -1560,6 +1560,20 @@ extern "C" {
     ALTDSS_CAPI_DLL const char* ctx_DSS_Get_Version(const void* ctx);
 
     /*! 
+    Get API Level as defined by AltDSS devs.
+
+    Since each AltDSS context can present different features according to the active settings,
+    each context might present a different API level, allowing different C-level functions and DSS
+    properties. For EPRI's OpenDSS, through AltDSS Oddie, the API consumers also need to know 
+    what is available to toggle high level features accordindly.
+
+    For the AltDSS engine, the API level is tracked internally and exposed in this function.
+    With Oddie, the API level is derived heuristically by probing some functions and cached 
+    internally. Notably, EPRI's OpenDSS-C version string is not always reliable.
+    */
+    ALTDSS_CAPI_DLL int32_t ctx_DSS_Get_APILevel(const void* ctx);
+
+    /*! 
     Runs potential initialization of internal structures of the DSS engine.
     
     For DSS-Extensions, users are required to call this function at least
@@ -1944,12 +1958,26 @@ extern "C" {
     ALTDSS_CAPI_DLL void ctx_Fuses_Set_TCCcurve(const void* ctx, const char* Value);
 
     /*! 
-    Fuse continuous rated current in Amps. Defaults to 0. Not used internally for either power flow or reporting.
+    Fuse continuous rated current in amperes. Defaults to 0. 
+    
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Fuse component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    Previous to OpenDSS 11, the fuse's `RatedCurrent` was used as the curve multiplier. Since then,
+    the value is not used internally for either power flow or reporting.
     */
     ALTDSS_CAPI_DLL double ctx_Fuses_Get_RatedCurrent(const void* ctx);
 
     /*! 
-    Fuse continuous rated current in Amps. Defaults to 0. Not used internally for either power flow or reporting.
+    Fuse continuous rated current in amperes. Defaults to 0.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Fuse component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    Previous to OpenDSS 11, the fuse's `RatedCurrent` was used as the curve multiplier. Since then,
+    the value is not used internally for either power flow or reporting.
     */
     ALTDSS_CAPI_DLL void ctx_Fuses_Set_RatedCurrent(const void* ctx, double Value);
 
@@ -2020,21 +2048,45 @@ extern "C" {
 
     /*! 
     Multiplier for the phase TCC curve.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Fuse component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    Previous to OpenDSS 11, the fuse's `RatedCurrent` was used as the multiplier.
     */
     ALTDSS_CAPI_DLL double ctx_Fuses_Get_CurveMultiplier(const void* ctx);
 
     /*! 
     Multiplier for the phase TCC curve.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Fuse component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    Previous to OpenDSS 11, the fuse's `RatedCurrent` was used as the multiplier.
     */
     ALTDSS_CAPI_DLL void ctx_Fuses_Set_CurveMultiplier(const void* ctx, double Value);
 
     /*! 
-    Fuse rated interrupting current in amperes. Not used internally for either power flow or reporting.
+    Fuse rated interrupting current in amperes.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Fuse component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11, but the value is not used internally for either power flow or reporting.
     */
     ALTDSS_CAPI_DLL double ctx_Fuses_Get_InterruptingRating(const void* ctx);
 
     /*! 
-    Fuse rated interrupting current in amperes. Not used internally for either power flow or reporting.
+    Fuse rated interrupting current in amperes.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Fuse component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11, but the value is not used internally for either power flow or reporting.
     */
     ALTDSS_CAPI_DLL void ctx_Fuses_Set_InterruptingRating(const void* ctx, double Value);
 
@@ -4462,6 +4514,11 @@ extern "C" {
     ALTDSS_CAPI_DLL int32_t ctx_Reclosers_Get_NumFast(const void* ctx);
 
     /*! 
+    Number of fast shots
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_NumFast(const void* ctx, int32_t Value);
+
+    /*! 
     Array of Doubles: reclose intervals, s, between shots.
     */
     ALTDSS_CAPI_DLL void ctx_Reclosers_Get_RecloseIntervals(const void* ctx, double** ResultPtr, int32_t* ResultDims);
@@ -4475,51 +4532,178 @@ extern "C" {
     */
     ALTDSS_CAPI_DLL int32_t ctx_Reclosers_Get_Shots(const void* ctx);
 
-    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_NumFast(const void* ctx, int32_t Value);
-
+    /*! 
+    Number of shots to lockout (fast + delayed)
+    */
     ALTDSS_CAPI_DLL void ctx_Reclosers_Set_Shots(const void* ctx, int32_t Value);
 
     /*! 
-    Phase trip curve multiplier or actual amps
+    Phase Trip multiplier or actual amps
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Removed in OpenDSS 11. See `PhFastPickup` and `PhSlowPickup`.
     */
     ALTDSS_CAPI_DLL double ctx_Reclosers_Get_PhaseTrip(const void* ctx);
 
     /*! 
     Phase Trip multiplier or actual amps
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Removed in OpenDSS 11. See `PhFastPickup` and `PhSlowPickup`.
     */
     ALTDSS_CAPI_DLL void ctx_Reclosers_Set_PhaseTrip(const void* ctx, double Value);
 
     /*! 
     Ground (3I0) instantaneous trip setting - curve multiplier or actual amps.
+
+    In OpenDSS 11, renamed to "GndInst".
     */
     ALTDSS_CAPI_DLL double ctx_Reclosers_Get_GroundInst(const void* ctx);
 
     /*! 
+    Ground (3I0) trip instantaneous multiplier or actual amps
+
+    In OpenDSS 11, renamed to "GndInst".
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_GroundInst(const void* ctx, double Value);
+
+    /*! 
     Ground (3I0) trip multiplier or actual amps
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Removed in OpenDSS 11. See `GndFastPickup` and `GndSlowPickup`.
     */
     ALTDSS_CAPI_DLL double ctx_Reclosers_Get_GroundTrip(const void* ctx);
 
     /*! 
+    Ground (3I0) trip multiplier or actual amps
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Removed in OpenDSS 11. See `GndFastPickup` and `GndSlowPickup`.
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_GroundTrip(const void* ctx, double Value);
+
+    /*! 
     Phase instantaneous curve multiplier or actual amps
+
+    In OpenDSS 11, renamed to "PhInst".
     */
     ALTDSS_CAPI_DLL double ctx_Reclosers_Get_PhaseInst(const void* ctx);
 
     /*! 
-    Ground (3I0) trip instantaneous multiplier or actual amps
+    Phase instantaneous curve multiplier or actual amps
+
+    In OpenDSS 11, renamed to "PhInst".
     */
-    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_GroundInst(const void* ctx, double Value);
-
-    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_GroundTrip(const void* ctx, double Value);
-
     ALTDSS_CAPI_DLL void ctx_Reclosers_Set_PhaseInst(const void* ctx, double Value);
 
     /*! 
-    Close the switched object controlled by the recloser. Resets recloser to first operation.
+    Multiplier for the ground fast TCC curve.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11.
+    */
+    ALTDSS_CAPI_DLL double ctx_Reclosers_Get_GndFastPickup(const void* ctx);
+
+    /*! 
+    Multiplier for the ground fast TCC curve.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11.
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_GndFastPickup(const void* ctx, double Value);
+
+    /*! 
+    Multiplier for the ground slow TCC curve.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11.
+    */
+    ALTDSS_CAPI_DLL double ctx_Reclosers_Get_GndSlowPickup(const void* ctx);
+
+    /*! 
+    Multiplier for the ground slow TCC curve.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11.
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_GndSlowPickup(const void* ctx, double Value);
+
+    /*! 
+    Multiplier for the phase fast TCC curve.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11.
+    */
+    ALTDSS_CAPI_DLL double ctx_Reclosers_Get_PhFastPickup(const void* ctx);
+
+    /*! 
+    Multiplier for the phase fast TCC curve.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11.
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_PhFastPickup(const void* ctx, double Value);
+
+    /*! 
+    Multiplier for the phase slow TCC curve.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11.
+    */
+    ALTDSS_CAPI_DLL double ctx_Reclosers_Get_PhSlowPickup(const void* ctx);
+
+    /*! 
+    Multiplier for the phase slow TCC curve.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11.
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_PhSlowPickup(const void* ctx, double Value);
+    
+    /*!
+    Close (all phases of) the switched object controlled by the recloser. Resets recloser to first operation.
     */
     ALTDSS_CAPI_DLL void ctx_Reclosers_Close(const void* ctx);
 
     /*! 
-    Open recloser's controlled element and lock out the recloser.
+    Open (all phases of) the recloser's controlled element and lock out the recloser.
     */
     ALTDSS_CAPI_DLL void ctx_Reclosers_Open(const void* ctx);
 
@@ -4539,28 +4723,146 @@ extern "C" {
     ALTDSS_CAPI_DLL void ctx_Reclosers_Set_idx(const void* ctx, int32_t Value);
 
     /*! 
-    Get/Set present state of recloser. 
+    Get/Set present state of recloser.
+
     If set to open (ActionCodes.Open=1), open recloser's controlled element and lock out the recloser. 
     If set to close (ActionCodes.Close=2), close recloser's controlled element and resets recloser to first operation.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    A new function pair, `...States` (plural), was introduced to manipulate the detailed, 
+    per phase state.
     */
     ALTDSS_CAPI_DLL int32_t ctx_Reclosers_Get_State(const void* ctx);
 
     /*! 
-    Get/Set present state of recloser. 
+    Get/Set present state of recloser.
+
     If set to open (ActionCodes.Open=1), open recloser's controlled element and lock out the recloser. 
     If set to close (ActionCodes.Close=2), close recloser's controlled element and resets recloser to first operation.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    A new function pair, `...States` (plural), was introduced to manipulate the detailed, 
+    per phase state.
     */
     ALTDSS_CAPI_DLL void ctx_Reclosers_Set_State(const void* ctx, int32_t Value);
 
     /*! 
     Get/set normal state (ActionCodes.Open=1, ActionCodes.Close=2) of the recloser.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    A new function pair, `...NormalStates` (plural), was introduced to manipulate the detailed, 
+    per phase state.
     */
     ALTDSS_CAPI_DLL int32_t ctx_Reclosers_Get_NormalState(const void* ctx);
 
     /*! 
     Get/set normal state (ActionCodes.Open=1, ActionCodes.Close=2) of the recloser.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    A new function pair, `...NormalStates` (plural), was introduced to manipulate the detailed, 
+    per phase state.
     */
     ALTDSS_CAPI_DLL void ctx_Reclosers_Set_NormalState(const void* ctx, int32_t Value);
+
+    /*! 
+    Array of strings ('open' or 'closed') indicating the state of each phase of the recloser.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command.
+  
+    This function is not available in previous versions, or without `FutureFeatures` flag in AltDSS.
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Get_States(const void* ctx, char*** ResultPtr, int32_t* ResultDims);
+
+    /*! 
+    Array of strings ('open' or 'closed') indicating the state of each phase of the recloser.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command.
+  
+    This function is not available in previous versions, or without `FutureFeatures` flag in AltDSS.
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_States(const void* ctx, const char** ValuePtr, int32_t ValueCount);
+
+    /*! 
+    Array of strings ('open' or 'closed') indicating the normal state of each phase of the recloser.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command.
+  
+    This function is not available in previous versions, or without `FutureFeatures` flag in AltDSS.
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Get_NormalStates(const void* ctx, char*** ResultPtr, int32_t* ResultDims);
+
+    /*! 
+    Array of strings ('open' or 'closed') indicating the normal state of each phase of the recloser.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command.
+  
+    This function is not available in previous versions, or without `FutureFeatures` flag in AltDSS.
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_NormalStates(const void* ctx, const char** ValuePtr, int32_t ValueCount);
+
+    /*! 
+    Recloser rated interrupting current in amperes.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11, but the value is not used internally for either power flow or reporting.
+    */
+    ALTDSS_CAPI_DLL double ctx_Reclosers_Get_InterruptingRating(const void* ctx);
+
+    /*! 
+    Recloser rated interrupting current in amperes.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11, but the value is not used internally for either power flow or reporting.
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_InterruptingRating(const void* ctx, double Value);
+
+    /*! 
+    Recloser continuous rated current in amperes.
+    
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11, but the value is not used internally for either power flow or reporting.
+    */
+    ALTDSS_CAPI_DLL double ctx_Reclosers_Get_RatedCurrent(const void* ctx);
+
+    /*! 
+    Recloser continuous rated current in amperes.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the Recloser component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11, but the value is not used internally for either power flow or reporting.
+    */
+    ALTDSS_CAPI_DLL void ctx_Reclosers_Set_RatedCurrent(const void* ctx, double Value);
 
     /*! 
     Array of strings containing all RegControl names
@@ -4832,14 +5134,17 @@ extern "C" {
     ALTDSS_CAPI_DLL void ctx_Relays_Set_Name(const void* ctx, const char* Value);
 
     /*! 
-    Full name of object this Relay is monitoring.
+    Full name of object this relay is monitoring.
     */
     ALTDSS_CAPI_DLL const char* ctx_Relays_Get_MonitoredObj(const void* ctx);
 
+    /*! 
+    Full name of object this relay is monitoring.
+    */
     ALTDSS_CAPI_DLL void ctx_Relays_Set_MonitoredObj(const void* ctx, const char* Value);
 
     /*! 
-    Number of terminal of monitored element that this Relay is monitoring.
+    Number of terminal of monitored element that this relay is monitoring.
     */
     ALTDSS_CAPI_DLL int32_t ctx_Relays_Get_MonitoredTerm(const void* ctx);
 
@@ -4848,10 +5153,19 @@ extern "C" {
     */
     ALTDSS_CAPI_DLL const char* ctx_Relays_Get_SwitchedObj(const void* ctx);
 
+    /*! 
+    Number of terminal of monitored element that this relay is monitoring.
+    */
     ALTDSS_CAPI_DLL void ctx_Relays_Set_MonitoredTerm(const void* ctx, int32_t Value);
 
+    /*! 
+    Full name of element that will be switched when relay trips.
+    */
     ALTDSS_CAPI_DLL void ctx_Relays_Set_SwitchedObj(const void* ctx, const char* Value);
 
+    /*! 
+    Terminal number of the switched object that will be opened when the relay trips.
+    */
     ALTDSS_CAPI_DLL int32_t ctx_Relays_Get_SwitchedTerm(const void* ctx);
 
     /*! 
@@ -4870,12 +5184,12 @@ extern "C" {
     ALTDSS_CAPI_DLL void ctx_Relays_Set_idx(const void* ctx, int32_t Value);
 
     /*! 
-    Open relay's controlled element and lock out the relay.
+    Open (all phases of) the relay's controlled element and lock out the relay.
     */
     ALTDSS_CAPI_DLL void ctx_Relays_Open(const void* ctx);
     
     /*! 
-    Close the switched object controlled by the relay. Resets relay to first operation.
+    Close (all phases of) the switched object controlled by the relay. Resets relay to first operation.
     */
     ALTDSS_CAPI_DLL void ctx_Relays_Close(const void* ctx);
 
@@ -4888,6 +5202,14 @@ extern "C" {
     Get/Set present state of relay. 
     If set to open (ActionCodes.Open = 1), open relay's controlled element and lock out the relay. 
     If set to close (ActionCodes.Close = 2), close relay's controlled element and resets relay to first operation.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command. If the states are uniform, this function works as in legacy versions.
+    If the states are not uniform, this function will raise an error on DSS-Extensions.
+
+    A new function pair, `...States` (plural), was introduced to manipulate the detailed, 
+    per phase state.
     */
     ALTDSS_CAPI_DLL int32_t ctx_Relays_Get_State(const void* ctx);
     
@@ -4895,18 +5217,85 @@ extern "C" {
     Get/Set present state of relay. 
     If set to open (ActionCodes.Open = 1), open relay's controlled element and lock out the relay. 
     If set to close (ActionCodes.Close = 2), close relay's controlled element and resets relay to first operation.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command. If the states are uniform, this function works as in legacy versions.
+    If the states are not uniform, this function will raise an error on DSS-Extensions.
+
+    A new function pair, `...States` (plural), was introduced to manipulate the detailed, 
+    per phase state.
     */
     ALTDSS_CAPI_DLL void ctx_Relays_Set_State(const void* ctx, int32_t Value);
 
     /*! 
     Get/set normal state of relay.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command. If the states are uniform, this function works as in legacy versions.
+    If the states are not uniform, this function will raise an error on DSS-Extensions.
+
+    A new function pair, `...NormalStates` (plural), was introduced to manipulate the detailed, 
+    per phase state.
     */
     ALTDSS_CAPI_DLL int32_t ctx_Relays_Get_NormalState(const void* ctx);
 
     /*! 
     Get/set normal state of relay.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    A new function pair, `...NormalStates` (plural), was introduced to manipulate the detailed, 
+    per phase state.
     */
     ALTDSS_CAPI_DLL void ctx_Relays_Set_NormalState(const void* ctx, int32_t Value);
+
+    /*! 
+    Array of strings ('open' or 'closed') indicating the state of each phase of the relay's controlled object.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command.
+  
+    This function is not available in previous versions, or without `FutureFeatures` flag in AltDSS.
+    */
+    ALTDSS_CAPI_DLL void ctx_Relays_Get_States(const void* ctx, char*** ResultPtr, int32_t* ResultDims);
+
+    /*! 
+    Array of strings ('open' or 'closed') indicating the state of each phase of the relay's controlled object.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command.
+  
+    This function is not available in previous versions, or without `FutureFeatures` flag in AltDSS.
+    */
+    ALTDSS_CAPI_DLL void ctx_Relays_Set_States(const void* ctx, const char** ValuePtr, int32_t ValueCount);
+
+    /*! 
+    Array of strings ('open' or 'closed') indicating the normal state of each phase of the relay's controlled object.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command.
+  
+    This function is not available in previous versions, or without `FutureFeatures` flag in AltDSS.
+    */
+    ALTDSS_CAPI_DLL void ctx_Relays_Get_NormalStates(const void* ctx, char*** ResultPtr, int32_t* ResultDims);
+
+    /*! 
+    Array of strings ('open' or 'closed') indicating the normal state of each phase of the relay's controlled object.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command.
+  
+    This function is not available in previous versions, or without `FutureFeatures` flag in AltDSS.
+    */
+    ALTDSS_CAPI_DLL void ctx_Relays_Set_NormalStates(const void* ctx, const char** ValuePtr, int32_t ValueCount);
 
     /*! 
     Array of Sensor names.
@@ -5754,6 +6143,8 @@ extern "C" {
 
     /*! 
     Open or Close the switch. No effect if switch is locked.  However, Reset removes any lock and then closes the switch (shelf state).
+
+    **Future compatibility warning:** OpenDSS 11 removed this function from the API.
     */
     ALTDSS_CAPI_DLL int32_t ctx_SwtControls_Get_Action(const void* ctx);
 
@@ -5764,6 +6155,12 @@ extern "C" {
 
     /*! 
     Time delay [s] between arming and opening or closing the switch.  Control may reset before actually operating the switch.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the SwtControl component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Since OpenDSS 11, the value for `Delay` is not used internally for either power flow or reporting.
     */
     ALTDSS_CAPI_DLL double ctx_SwtControls_Get_Delay(const void* ctx);
 
@@ -5799,11 +6196,19 @@ extern "C" {
 
     /*! 
     Open or Close the switch. No effect if switch is locked.  However, Reset removes any lock and then closes the switch (shelf state).
+
+    **Future compatibility warning:** OpenDSS 11 removed this function from the API.
     */
     ALTDSS_CAPI_DLL void ctx_SwtControls_Set_Action(const void* ctx, int32_t Value);
 
     /*! 
     Time delay [s] between arming and opening or closing the switch.  Control may reset before actually operating the switch.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the SwtControl component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Since OpenDSS 11, the value for `Delay` is not used internally for either power flow or reporting.
     */
     ALTDSS_CAPI_DLL void ctx_SwtControls_Set_Delay(const void* ctx, double Value);
 
@@ -5831,22 +6236,134 @@ extern "C" {
 
     /*! 
     Normal state of switch (see ActionCodes enum), ActionOpen or ActionClose
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    A new function pair, `...NormalStates` (plural), was introduced to manipulate the detailed, 
+    per phase state.
     */
     ALTDSS_CAPI_DLL int32_t ctx_SwtControls_Get_NormalState(const void* ctx);
 
-    ALTDSS_CAPI_DLL void ctx_SwtControls_Set_NormalState(const void* ctx, int32_t Value);
+    /*! 
+    Get/set normal state of the active switch.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    A new function pair, `...NormalStates` (plural), was introduced to manipulate the detailed, 
+    per phase state.
+    */    ALTDSS_CAPI_DLL void ctx_SwtControls_Set_NormalState(const void* ctx, int32_t Value);
 
     /*! 
-    Force switch to specified state
+    Get Present state of the active switch.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    A new function pair, `...States` (plural), was introduced to manipulate the detailed, 
+    per phase state.
     */
     ALTDSS_CAPI_DLL int32_t ctx_SwtControls_Get_State(const void* ctx);
 
     /*! 
-    Get Present state of switch
+    Force switch to a specified state
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command. If the states are uniform, this function works as in legacy versions.
+
+    A new function pair, `...States` (plural), was introduced to manipulate the detailed, 
+    per phase state.
     */
     ALTDSS_CAPI_DLL void ctx_SwtControls_Set_State(const void* ctx, int32_t Value);
 
+    /*! 
+    Array of strings ('open' or 'closed') indicating the state of each phase of the switched object.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command.
+  
+    This function is not available in previous versions, or without `FutureFeatures` flag in AltDSS.
+    */
+    ALTDSS_CAPI_DLL void ctx_SwtControls_Get_States(const void* ctx, char*** ResultPtr, int32_t* ResultDims);
+
+    /*! 
+    Array of strings ('open' or 'closed') indicating the state of each phase of the switched object.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command.
+  
+    This function is not available in previous versions, or without `FutureFeatures` flag in AltDSS.
+    */
+    ALTDSS_CAPI_DLL void ctx_SwtControls_Set_States(const void* ctx, const char** ValuePtr, int32_t ValueCount);
+
+    /*! 
+    Array of strings ('open' or 'closed') indicating the normal state of each phase of the switched object.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command.
+  
+    This function is not available in previous versions, or without `FutureFeatures` flag in AltDSS.
+    */
+    ALTDSS_CAPI_DLL void ctx_SwtControls_Get_NormalStates(const void* ctx, char*** ResultPtr, int32_t* ResultDims);
+
+    /*! 
+    Array of strings ('open' or 'closed') indicating the normal state of each phase of the switched object.
+
+    **Future compatibility warning:** OpenDSS 11 introduced per phase states. For AltDSS, this
+    is enabled when a circuit is built after enabling the `FutureFeatures` flag and issuing
+    a `Clear` command.
+  
+    This function is not available in previous versions, or without `FutureFeatures` flag in AltDSS.
+    */
+    ALTDSS_CAPI_DLL void ctx_SwtControls_Set_NormalStates(const void* ctx, const char** ValuePtr, int32_t ValueCount);
+
+    /*
+    Force a reset of this switch to its NormalState, unlocked. 
+    
+    Unlocks switch and calls its Reset function.
+    */
     ALTDSS_CAPI_DLL void ctx_SwtControls_Reset(const void* ctx);
+
+    /*! 
+    Manual opening of all phases of the switched object.
+    */
+    ALTDSS_CAPI_DLL void ctx_SwtControls_Open(const void* ctx);
+
+    /*! 
+    Close all phases of the switched object.
+    */
+    ALTDSS_CAPI_DLL void ctx_SwtControls_Close(const void* ctx);
+
+    /*! 
+    Switch continuous rated current in amperes. Defaults to 0.
+    
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the SwtControl component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11, but the value is not used internally for either power flow or reporting.
+    */
+    ALTDSS_CAPI_DLL double ctx_SwtControls_Get_RatedCurrent(const void* ctx);
+
+    /*! 
+    Switch continuous rated current in amperes. Defaults to 0.
+
+    **Future compatibility warning:** OpenDSS 11 introduced changes in the SwtControl component and API. 
+    For AltDSS 0.15, the changes are enabled when a circuit is built after enabling the `FutureFeatures` flag 
+    and issuing a `Clear` command.
+
+    Introduced in OpenDSS 11, but the value is not used internally for either power flow or reporting.
+    */
+    ALTDSS_CAPI_DLL void ctx_SwtControls_Set_RatedCurrent(const void* ctx, double Value);
+
 
     /*! 
     Input command string for the DSS.

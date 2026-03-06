@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: (C) 2024-2025 Paulo Meira & contributors to DSS-Extensions
+// SPDX-FileCopyrightText: (C) 2024-2026 Paulo Meira & contributors to DSS-Extensions
 // SPDX-License-Identifier: LGPL-3.0-only
 // 
 // COM_AltDSS.h : various utility classes (declarations and inline functions)
@@ -49,8 +49,6 @@ struct AltDSSCAPIEx : public altdss::capi::AltDSSCAPI {
     static HRESULT DSS_LoadOpenDSS(const void*, const char* lib, uint64_t flags);
     static HRESULT AltDSS_COM_InitCommon();
     static void AltDSS_COM_Dispose(void const* ctx, AltDSSCAPIEx& capi, bool uninit=false);
-    HRESULT Settings_Get_SkipCommandsStrs(const void* ctx, VARIANT* value);
-    HRESULT Settings_Set_SkipCommandsStrs(const void* ctx, VARIANT& value);
     HRESULT YMatrix_GetCompressedYMatrixWrapped(void const* ctx, VARIANT* vCol, VARIANT* vRowIdx, VARIANT* vcVals);
 };
 
@@ -278,7 +276,7 @@ struct CAltDSS_COM
         }
         dss_capi.DSS_Dispose_PPAnsiChar(&cstrs, dims[0]);
         res = SafeArrayUnaccessData(psa);
-        ::VariantInit(value);
+        ::VariantClear(value);
         value->vt = (VT_ARRAY | VT_BSTR);
         value->parray = safeArray.Detach();
         return AltDSS_COM_CheckError(res);
@@ -302,7 +300,7 @@ struct CAltDSS_COM
         
         CComSafeArray<double> safeArray(static_cast<ULONG>(*dss_capi.countPtr_pdouble));
         memcpy(safeArray.m_psa->pvData, *dss_capi.dataPtr_pdouble, (*dss_capi.countPtr_pdouble) * sizeof(double));
-        ::VariantInit(value);
+        ::VariantClear(value);
         value->vt = (VT_ARRAY | VT_R8);
         value->parray = safeArray.Detach();
 
@@ -327,7 +325,7 @@ struct CAltDSS_COM
 
         CComSafeArray<long> safeArray(static_cast<ULONG>(*dss_capi.countPtr_pinteger));
         memcpy(safeArray.m_psa->pvData, *dss_capi.dataPtr_pinteger, (*dss_capi.countPtr_pinteger) * sizeof(int32_t));
-        ::VariantInit(value);
+        ::VariantClear(value);
         value->vt = (VT_ARRAY | VT_I4);
         value->parray = safeArray.Detach();
 
@@ -353,7 +351,7 @@ struct CAltDSS_COM
 
         CComSafeArray<char> safeArray(static_cast<ULONG>(*dss_capi.countPtr_pbyte));
         memcpy(safeArray.m_psa->pvData, *dss_capi.dataPtr_pbyte, (*dss_capi.countPtr_pbyte) * sizeof(int8_t));
-        ::VariantInit(value);
+        ::VariantClear(value);
         value->vt = (VT_ARRAY | VT_I1);
         value->parray = safeArray.Detach();
 
@@ -391,5 +389,51 @@ struct CAltDSS_COM
         return S_OK;
     }
 
+    bool AltDSS_COM_VarInt_CtrlAction(VARIANT* value, int32_t* outvalue)
+    {
+        if (value == nullptr)
+        {
+            return false;
+        }
+
+        switch (value->vt)
+        {
+            case VT_I1:
+            {
+                *outvalue = static_cast<int32_t>(value->cVal);
+                return true;
+            }
+            case VT_I2:
+            {
+                *outvalue = static_cast<int32_t>(value->iVal);
+                return true;
+            }
+            case VT_I4:
+            {
+                *outvalue = static_cast<int32_t>(value->lVal);
+                return true;
+            }
+            case VT_I8:
+            {
+                *outvalue = static_cast<int32_t>(value->llVal);
+                return true;
+            }
+            case VT_BSTR:  
+            {
+                const char* cstr = AltDSS_COM_CString(value->bstrVal);
+                if (cstr[0] == 'c' || cstr[0] == 'C')
+                {
+                    *outvalue = altdss::capi::ActionCodes_Close;
+                    return true;
+                }
+                *outvalue = altdss::capi::ActionCodes_Open;
+                return true;
+            }
+            default:
+            {
+                return false;
+            }
+        }
+    }
 };
 #endif

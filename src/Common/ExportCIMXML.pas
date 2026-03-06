@@ -234,6 +234,7 @@ uses
     Recloser,
     XYCurve,
     DSSObject,
+    ControlElem,
     DSSHelper;
 
 const
@@ -452,8 +453,8 @@ end;
 procedure TCIMExporterHelper.ParseSwitchClass(pLine: TLineObj; var swtCls: String; var ratedAmps, breakingAmps: Double);
 var
     pFuse: TFuseObj;
-    pRelay: TRelayObj;
-    pRecloser: TRecloserObj;
+    pRelay: TControlElem;
+    pRecloser: TControlElem;
 begin
     swtCls := 'LoadBreakSwitch';
     ratedAmps := pLine.NormAmps;
@@ -3752,7 +3753,7 @@ begin
             StartInstance(FunPrf, 'RegulatingControl', pCapC);
             UuidNode(GeoPrf, 'PowerSystemResource.Location', GetDevUuid(CapLoc, pCapC.controlledElement.Name(), 1));
             RefNode(FunPrf, 'RegulatingControl.RegulatingCondEq', pCapC.controlledElement);
-            i1 := GetCktElementIndex(DSS, FullNameIfNotNil(pCapC.MonitoredElement())); // Global function
+            i1 := GetCktElementIndex(DSS, FullNameIfNotNil(pCapC.MonitoredElement)); // Global function
             UuidNode(FunPrf, 'RegulatingControl.Terminal', GetTermUuid(DSS.ActiveCircuit.CktElements.Get(i1), pCapC.ElementTerminal));
             s := FirstPhaseString(DSS.ActiveCircuit.CktElements.Get(i1), 1);
             if pCapC.ControlVars.FPTPhase > 0 then

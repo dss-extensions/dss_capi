@@ -38,6 +38,8 @@ procedure Fuses_Set_NormalState(ValuePtr: PPAnsiChar; ValueCount: TAPISize); CDE
 procedure Fuses_Get_State(var ResultPtr: PPAnsiChar; ResultCount: PAPISize); CDECL;
 procedure Fuses_Set_State(ValuePtr: PPAnsiChar; ValueCount: TAPISize); CDECL;
 function Fuses_Get_Pointer(): Pointer; CDECL;
+
+// AltDSS Future Features
 function Fuses_Get_CurveMultiplier(): Double; CDECL;
 procedure Fuses_Set_CurveMultiplier(Value: Double); CDECL;
 function Fuses_Get_InterruptingRating(): Double; CDECL;
@@ -55,7 +57,8 @@ uses
     DSSGlobals,
     DSSClass,
     DSSHelper,
-    DSSObjectHelper;
+    DSSObjectHelper,
+    Math;
 
 type
     TObj = TFuseObj;
@@ -180,8 +183,8 @@ begin
     if not _activeObj(DSSPrime, elem) then
         Exit;
 
-    if elem.MonitoredElement() <> NIL then
-        Result := DSS_GetAsPAnsiChar(DSSPrime, DSSLowerCase(elem.MonitoredElement().FullName()));
+    if elem.MonitoredElement <> NIL then
+        Result := DSS_GetAsPAnsiChar(DSSPrime, DSSLowerCase(elem.MonitoredElement.FullName()));
 end;
 //------------------------------------------------------------------------------
 function Fuses_Get_MonitoredTerm(): Integer; CDECL;
@@ -302,7 +305,7 @@ begin
     if not _activeObj(DSSPrime, elem) then
         Exit;
 
-    Set_Parameter(DSSPrime, ord(TFuseProp.RatedCurrent), Format('%.8g ', [Value]));
+    Set_Parameter(DSSPrime, ord(TFuseProp.RatedCurrent), Value);
 end;
 //------------------------------------------------------------------------------
 function Fuses_Get_Delay(): Double; CDECL;
@@ -319,14 +322,12 @@ end;
 procedure Fuses_Open(); CDECL;
 var
     elem: TObj;
-    i: Integer;
 begin
     if not _activeObj(DSSPrime, elem) then
         Exit;
 
     elem.controlledElement.SetConductorClosed(0, FALSE); // Open all phases
-    for i := 1 to elem.controlledElement.NPhases do 
-        elem.FPresentState[i] := CTRL_OPEN; // Open all phases
+    elem.SyncState(true);
 end;
 //------------------------------------------------------------------------------
 procedure Fuses_Close(); CDECL;
@@ -334,11 +335,14 @@ var
     elem: TObj;
     i: Integer;
 begin
-    if (not _activeObj(DSSPrime, elem)) or (elem.controlledElement = NIL) then
+    if (not _activeObj(DSSPrime, elem)) then
+        Exit;
+
+    if (elem.controlledElement = NIL) then
         Exit;
 
     for i := 1 to elem.controlledElement.NPhases do 
-        elem.FPresentState[i] := CTRL_CLOSE; // Close all phases
+        elem.PresentStates[i] := CTRL_CLOSE; // Close all phases
     elem.PropertySideEffects(ord(TFuseProp.State), 0, []);
 end;
 //------------------------------------------------------------------------------
@@ -359,7 +363,7 @@ begin
     if not _activeObj(DSSPrime, elem) then
         Exit;
 
-    Set_Parameter(DSSPrime, ord(TFuseProp.Delay), Format('%.8g ', [Value]));
+    Set_Parameter(DSSPrime, ord(TFuseProp.Delay), Value);
 end;
 //------------------------------------------------------------------------------
 function Fuses_IsBlown(): TAPIBoolean; CDECL;
@@ -417,7 +421,12 @@ var
     elem: TObj;
     i: Integer;
 begin
-    if (not _activeObj(DSSPrime, elem)) or (elem.controlledElement = NIL) then
+    if (not _activeObj(DSSPrime, elem)) then
+    begin
+        DefaultResult(ResultPtr, ResultCount, ''); // DDLL returns None, COM returns empty.
+        Exit;
+    end;
+    if (elem.controlledElement = NIL) then
     begin
         DefaultResult(ResultPtr, ResultCount, '');
         Exit;
@@ -425,7 +434,7 @@ begin
 
     Result := DSS_RecreateArray_PPAnsiChar(ResultPtr, ResultCount, elem.controlledElement.NPhases);
     for i := 1 to elem.controlledElement.NPhases do
-        if elem.FNormalState[i] = CTRL_CLOSE then 
+        if elem.NormalStates[i] = CTRL_CLOSE then 
             Result[i - 1] := DSS_CopyStringAsPChar('closed') 
         else 
             Result[i - 1] := DSS_CopyStringAsPChar('open');
@@ -437,15 +446,21 @@ var
     elem: TObj;
     i: Integer;
 begin
-    if (not _activeObj(DSSPrime, elem)) or (elem.controlledElement = NIL) then
+    if (not _activeObj(DSSPrime, elem)) then
+    begin
+        DefaultResult(ResultPtr, ResultCount, '');
+        Exit;
+    end;
+    if (elem.controlledElement = NIL) then
     begin
         DefaultResult(ResultPtr, ResultCount, '');
         Exit;
     end;
 
     Result := DSS_RecreateArray_PPAnsiChar(ResultPtr, ResultCount, elem.controlledElement.NPhases);
-    for i := 1 to elem.controlledElement.NPhases do
-        if elem.GetState(i) = CTRL_CLOSE then 
+    elem.SyncState(true);
+    for i := 1 to Min(elem.FNConds, elem.controlledElement.NPhases) do
+        if elem.PresentStates[i] = CTRL_CLOSE then 
             Result[i - 1] := DSS_CopyStringAsPChar('closed')
         else 
             Result[i - 1] := DSS_CopyStringAsPChar('open');
@@ -458,7 +473,10 @@ var
     Count: Integer;
     elem: TObj;
 begin
-    if (not _activeObj(DSSPrime, elem)) or (elem.controlledElement = NIL) then
+    if (not _activeObj(DSSPrime, elem)) then
+        Exit;
+
+    if (elem.controlledElement = NIL) then
         Exit;
 
     Value := PPAnsiCharArray0(ValuePtr);
@@ -481,8 +499,8 @@ begin
     begin
         if Length(Value[i - 1]) > 0 then
             case AnsiLowerCase(Value[i - 1])[1] of
-                'o': elem.FPresentState[i] := CTRL_OPEN;
-                'c': elem.FPresentState[i] := CTRL_CLOSE;
+                'o': elem.PresentStates[i] := CTRL_OPEN;
+                'c': elem.PresentStates[i] := CTRL_CLOSE;
             end;
     end;
     elem.PropertySideEffects(ord(TFuseProp.State), 0, []);
@@ -495,7 +513,10 @@ var
     Count: Integer;
     elem: TObj;
 begin
-    if (not _activeObj(DSSPrime, elem)) or (elem.controlledElement = NIL) then
+    if (not _activeObj(DSSPrime, elem)) then
+        Exit;
+
+    if (elem.controlledElement = NIL) then
         Exit;
 
     Value := PPAnsiCharArray0(ValuePtr);
@@ -518,8 +539,8 @@ begin
     begin
         if Length(Value[i - 1]) > 0 then
             case AnsiLowerCase(Value[i - 1])[1] of
-                'o': elem.FNormalState[i] := CTRL_OPEN;
-                'c': elem.FNormalState[i] := CTRL_CLOSE;
+                'o': elem.NormalStates[i] := CTRL_OPEN;
+                'c': elem.NormalStates[i] := CTRL_CLOSE;
             end;
     end;
     elem.NormalStateSet := True;
@@ -541,6 +562,12 @@ begin
     if not _activeObj(DSSPrime, elem) then
         Exit;
 
+    if not elem.futureFeatures Then
+    begin
+        DoSimpleMsg(DSSPrime, '%s: FutureFeatures is not enabled; `CurveMultiplier` is disabled.', [elem.FullName()], 97891);
+        Exit;
+    end;
+
     Result := elem.CurveMultiplier;
 end;
 //------------------------------------------------------------------------------
@@ -550,6 +577,12 @@ var
 begin
     if not _activeObj(DSSPrime, elem) then
         Exit;
+
+    if not elem.futureFeatures Then
+    begin
+        DoSimpleMsg(DSSPrime, '%s: FutureFeatures is not enabled; `CurveMultiplier` is disabled.', [elem.FullName()], 97891);
+        Exit;
+    end;
 
     elem.CurveMultiplier := Value;
 end;
@@ -562,6 +595,12 @@ begin
     if not _activeObj(DSSPrime, elem) then
         Exit;
 
+    if not elem.futureFeatures Then
+    begin
+        DoSimpleMsg(DSSPrime, '%s: FutureFeatures is not enabled; `InterruptingRating` is disabled.', [elem.FullName()], 97891);
+        Exit;
+    end;
+
     Result := elem.InterruptingRating;
 end;
 //------------------------------------------------------------------------------
@@ -571,6 +610,12 @@ var
 begin
     if not _activeObj(DSSPrime, elem) then
         Exit;
+
+    if not elem.futureFeatures Then
+    begin
+        DoSimpleMsg(DSSPrime, '%s: FutureFeatures is not enabled; `InterruptingRating` is disabled.', [elem.FullName()], 97891);
+        Exit;
+    end;
 
     elem.InterruptingRating := Value;
 end;

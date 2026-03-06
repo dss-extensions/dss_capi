@@ -47,7 +47,6 @@ type
         LastDelimiter: Char;
         MatrixRowTerminator: Char;
         ConvertError: Boolean;
-        IsQuotedString: Boolean;
         RPNCalculator: TRPNCalc;
         procedure SkipWhiteSpace(const LineBuffer: String; var LinePos: Integer);
         function IsWhiteSpace(ch: Char): Boolean;
@@ -64,6 +63,7 @@ type
         delimiters: String;
         whiteSpace: String;
         beginQuoteChars, endQuoteChars: String;
+        IsQuotedString: Boolean;
 
         constructor Create(dssContext: TObject);
         destructor Destroy; OVERRIDE;
@@ -520,7 +520,6 @@ var
     ParseBufferPos, NumElements, i, maxSize: Integer;
     ParseBuffer, DelimSave: String;
     implicitSize, strictSize: Boolean;
-    tSize: Boolean;
 begin
     // FixedMaxSize in setterFlags is implied by default if nothing else
     

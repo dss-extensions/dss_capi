@@ -575,7 +575,7 @@ extern "C" {
             general DSS objects, you can still share other data but redefine the XYCurves in each context.
         */
 
-        DSSCompatFlags_LegacyLineModel = 0x00002000 /*!<
+        DSSCompatFlags_LegacyLineModel = 0x00002000, /*!<
             Starting in AltDSS/DSS C-API v0.15.0, this flag was added to allow using the previous, legacy line model from OpenDSS.
 
             This currently affects a single constant in the Carson earth model (Simple Carson, not the Full Carson variation).
@@ -584,6 +584,21 @@ extern "C" {
 
             For reference, the constant was changed in EPRI's OpenDSS v10.1.0.1, in SVN revision 3825.
             The constant was changed in EPRI's OpenDSS v10.1.0.1, in SVN revision 3825.
+        */
+
+        DSSCompatFlags_FutureFeatures = 0x00004000 /*!<
+            Use this flag to toggle upcoming future models and features
+
+            **Most features are activated after the next `Clear` command.**
+
+            For AltDSS/DSS C-API v0.15, these include changes to `Fuse`, `SwtControl`, `Recloser` and `Relay`.
+            Simulation and data model updates were included in EPRI's OpenDSS version 11.0.0.1 that
+            break backwards compatibility and change component behavior. Since it might be too early
+            to force the changes, this flag is currently used. In a later release, the new models
+            should become the default models, while the legacy models might stay behind another flag.
+
+            In future releases of AltDSS, this flag could be used to toggle other upcoming, not yet 
+            fully tested or validated by the team on DSS-Extensions.
         */
     };
 

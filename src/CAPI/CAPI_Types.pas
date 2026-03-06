@@ -45,6 +45,7 @@ type
     pPtrIntArray = ^PtrIntArray;
     PtrIntArray = array[1..100] of PtrInt;
 
+    ArrayOfBoolean = Array of Boolean;
     ArrayOfDouble = Array of Double;
     ArrayOfInteger = Array of Integer;
     ArrayOfString = Array of AnsiString;

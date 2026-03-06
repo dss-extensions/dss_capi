@@ -47,7 +47,8 @@ typedef struct
     const char* currentString;
     int32_t strict;
     int32_t PropIndex;
-    int32_t map_errors;
+    int32_t mapErrors;
+    int32_t apiLevel;
 
     // C-API pointer data (GR mode)
     double *GR_DataPtr_PDouble;

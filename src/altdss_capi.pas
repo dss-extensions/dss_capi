@@ -159,9 +159,12 @@ uses
     PVSystemUserModel in 'src/PCElements/PVSystemUserModel.pas',
     Reactor in 'src/PDElements/Reactor.pas',
     Recloser in 'src/Controls/Recloser.pas',
+    BaseSwitch in 'src/Controls/BaseSwitch.pas',    
+    Recloser_future in 'src/Controls/Recloser_future.pas',
     ReduceAlgs in 'src/Meters/ReduceAlgs.pas',
     RegControl in 'src/Controls/RegControl.pas',
     Relay in 'src/Controls/Relay.pas',
+    Relay_future in 'src/Controls/Relay_future.pas',
     RPN in 'src/Parser/RPN.pas',
     Sensor in 'src/Meters/Sensor.pas',
     ShowOptions in 'src/Executive/ShowOptions.pas',
@@ -174,6 +177,7 @@ uses
     StorageController in 'src/Controls/StorageController.pas',
     StoreUserModel in 'src/PCElements/StoreUserModel.pas',
     SwtControl in 'src/Controls/SwtControl.pas',
+    SwtControl_future in 'src/Controls/SwtControl_future.pas',
     TCC_Curve in 'src/General/TCC_Curve.pas',
     TempShape in 'src/General/TempShape.pas',
     Terminal in 'src/Common/Terminal.pas',
@@ -532,6 +536,7 @@ exports
     CtrlQueue_Get_Queue,
     DSS_Get_NumCircuits,
     DSS_ClearAll,
+    DSS_Get_APILevel, // API extension
     DSS_Get_Version,
     DSS_Start,
     DSS_Get_Classes,
@@ -626,10 +631,13 @@ exports
     Fuses_Set_NormalState,
     Fuses_Get_State,
     Fuses_Set_State,
+
+    // Future Features
     Fuses_Get_CurveMultiplier,
     Fuses_Set_CurveMultiplier,
     Fuses_Get_InterruptingRating,
     Fuses_Set_InterruptingRating,
+
     Generators_Get_AllNames,
     Generators_Get_First,
     Generators_Get_Name,
@@ -1133,6 +1141,25 @@ exports
     Reclosers_Reset,
     Reclosers_Get_idx,
     Reclosers_Set_idx,
+    
+    // Future Features
+    Reclosers_Get_GndFastPickup,
+    Reclosers_Get_GndSlowPickup,
+    Reclosers_Get_InterruptingRating,
+    Reclosers_Get_PhFastPickup,
+    Reclosers_Get_PhSlowPickup,
+    Reclosers_Get_RatedCurrent,
+    Reclosers_Get_NormalStates,
+    Reclosers_Get_States,
+    Reclosers_Set_GndFastPickup,
+    Reclosers_Set_GndSlowPickup,
+    Reclosers_Set_InterruptingRating,
+    Reclosers_Set_NormalStates,
+    Reclosers_Set_PhFastPickup,
+    Reclosers_Set_PhSlowPickup,
+    Reclosers_Set_RatedCurrent,
+    Reclosers_Set_States,
+
     RegControls_Get_AllNames,
     RegControls_Get_CTPrimary,
     RegControls_Get_Delay,
@@ -1205,6 +1232,13 @@ exports
     Relays_Close,
     Relays_Open,
     Relays_Reset,
+
+    // Future Features
+    Relays_Get_NormalStates,
+    Relays_Set_NormalStates,
+    Relays_Get_States,
+    Relays_Set_States,
+
     Sensors_Get_AllNames,
     Sensors_Get_AllocationFactor,
     Sensors_Get_Count,
@@ -1454,6 +1488,17 @@ exports
     SwtControls_Get_State,
     SwtControls_Set_State,
     SwtControls_Reset,
+
+    // Future Features
+    SwtControls_Get_NormalStates,
+    SwtControls_Set_NormalStates,
+    SwtControls_Get_States,
+    SwtControls_Set_States,
+    SwtControls_Get_RatedCurrent,
+    SwtControls_Set_RatedCurrent,
+    SwtControls_Open,
+    SwtControls_Close,
+
     Text_Get_Command,
     Text_Set_Command,
     Text_Get_Result,

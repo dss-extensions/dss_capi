@@ -143,7 +143,7 @@ begin
     SetNConds(Other.FNConds); // Force Reallocation of terminal stuff
 
     SetControlledElement(Other.controlledElement);  // Pointer to target circuit element
-    SetMonitoredElement(Other.MonitoredElement());  // Pointer to target circuit element
+    SetMonitoredElement(Other.MonitoredElement);  // Pointer to target circuit element
 
     ElementTerminal := Other.ElementTerminal;
 end;
@@ -177,11 +177,11 @@ end;
 
 procedure TUPFCControlObj.MakePosSequence();
 begin
-    if MonitoredElement() <> NIL then
+    if MonitoredElement <> NIL then
     begin
         FNphases := controlledElement.NPhases;
         SetNConds(FNphases);
-        Setbus(1, MonitoredElement().GetBus(ElementTerminal));
+        Setbus(1, MonitoredElement.GetBus(ElementTerminal));
     end;
     inherited;
 end;

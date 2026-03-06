@@ -51,6 +51,7 @@ function DSS_Get_EnableArrayDimensions(): TAPIBoolean; CDECL;
 procedure DSS_Set_EnableArrayDimensions(Value: TAPIBoolean); CDECL;
 function DSS_Get_CompatFlags(): LongWord; CDECL;
 procedure DSS_Set_CompatFlags(Value: LongWord); CDECL;
+function DSS_Get_APILevel(): Integer; CDECL;
 
 implementation
 
@@ -113,6 +114,11 @@ end;
 function DSS_Get_Version(): PAnsiChar; CDECL;
 begin
     Result := DSS_GetAsPAnsiChar(DSSPrime, VersionString + '; License Status: Open ');
+end;
+//------------------------------------------------------------------------------
+function DSS_Get_APILevel(): Integer; CDECL;
+begin
+    Result := DSSPrime.currentAPILevel;
 end;
 //------------------------------------------------------------------------------
 function DSS_Start(code: Integer): TAPIBoolean; CDECL;

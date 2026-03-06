@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: (C) 2024-2025 Paulo Meira & contributors to DSS-Extensions
+// SPDX-FileCopyrightText: (C) 2024-2026 Paulo Meira & contributors to DSS-Extensions
 // SPDX-License-Identifier: LGPL-3.0-only
 // 
 // COM_AltDSS.cpp : various utility classes (implementation)
@@ -156,99 +156,6 @@ HRESULT AltDSSCAPIEx::AltDSS_COM_InitCommon()
     );
 
     altdssCOMInitialized = true;
-    return S_OK;
-}
-
-HRESULT AltDSSCAPIEx::Settings_Get_SkipCommandsStrs(const void* ctx, VARIANT* value)
-{
-    Settings_Get_SkipCommands_GR(dss_capi_ctx);
-    int32_t count = *dss_capi.countPtr_pinteger;
-    const int32_t* cmds = *dss_capi.dataPtr_pinteger;
-
-    ATL::CComSafeArray<BSTR> safeArray(count);
-    SAFEARRAY* psa = safeArray.m_psa;
-    BSTR* bstrs = reinterpret_cast<BSTR*>(psa->pvData);
-    HRESULT res = SafeArrayAccessData(psa, reinterpret_cast<void**>(&bstrs));
-    if (bstrs == nullptr)
-    {
-        return E_FAIL;
-    }
-
-    for (int32_t i = 0; i < count; ++i)
-    {
-        const char* s = DSS_Executive_Get_Command(dss_capi_ctx, cmds[i]);
-
-        if (!s)
-        {
-            bstrs[i] = SysAllocString(L"");
-            continue;
-        }
-
-        // Little dance to get the size, allocate, finally convert.
-        int wcCount = MultiByteToWideChar(CP_ACP, 0, s, -1, nullptr, 0);
-        if (wcCount <= 0)
-        {
-            bstrs[i] = SysAllocString(L"");
-            continue;
-        }
-        bstrs[i] = SysAllocStringLen(nullptr, wcCount - 1);
-        MultiByteToWideChar(CP_ACP, 0, s, -1, bstrs[i], wcCount);
-    }
-    ::VariantInit(value);
-    value->vt = (VT_ARRAY | VT_BSTR);
-    value->parray = safeArray.Detach();
-    return res;
-}
-
-HRESULT AltDSSCAPIEx::Settings_Set_SkipCommandsStrs(const void* ctx, VARIANT& value)
-{
-    std::vector<int32_t> numericValue;
-    if (value.vt != (VT_ARRAY | VT_BSTR))
-    {
-        return E_INVALIDARG;
-    }
-
-    SAFEARRAY* psa = V_ARRAY(&value);
-    if (psa == nullptr)
-    {
-        return E_INVALIDARG;
-    }
-
-    int32_t dims[4] = { 0, 0, 0, 0 };
-    char** cstrs = NULL;
-    int32_t numCommands = DSS_Executive_Get_NumCommands(dss_capi_ctx);
-    std::vector<ATL::CComBSTR> allCommandStrs;
-    for (int32_t i = 0; i < numCommands; numCommands)
-    {
-        allCommandStrs.emplace_back(DSS_Executive_Get_Command(dss_capi_ctx, i + 1));
-        allCommandStrs[i].ToLower();
-    }
-
-    ATL::CComSafeArray<BSTR> safearray(V_ARRAY(&value));
-    for (ULONG i = 0; i < safearray.GetCount(); ++i)
-    {
-        ATL::CComBSTR cmd = safearray.GetAt(i);
-        cmd.ToLower();
-        int32_t found = -1;
-        for (size_t k = 0; k < allCommandStrs.size(); ++k)
-        {
-            if (allCommandStrs[k] == cmd)
-            {
-                found = static_cast<int32_t>(k);
-                break;
-            }
-        }
-        if (found == -1)
-        {
-            safearray.Detach();
-            return E_INVALIDARG;
-        }
-        numericValue.push_back(found);
-    }
-    safearray.Detach();
-
-    Settings_Set_SkipCommands(dss_capi_ctx, numericValue.data(), static_cast<int32_t>(numericValue.size()));
-
     return S_OK;
 }
 

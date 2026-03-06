@@ -1,5 +1,5 @@
 
-// SPDX-FileCopyrightText: (C) 2024-2025 Paulo Meira & contributors to DSS-Extensions
+// SPDX-FileCopyrightText: (C) 2024-2026 Paulo Meira & contributors to DSS-Extensions
 // SPDX-License-Identifier: LGPL-3.0-only
 // 
 // COM_SwtControls.h : Declaration of CSwtControls
@@ -55,8 +55,6 @@ public:
     STDMETHOD_(HRESULT, put_Name)(BSTR Value);
     STDMETHOD(get_First)(long* Value);
     STDMETHOD(get_Next)(long* Value);
-    STDMETHOD(get_Action)(ActionCodes* Value);
-    STDMETHOD_(HRESULT, put_Action)(ActionCodes Value);
     STDMETHOD(get_IsLocked)(VARIANT_BOOL* Value);
     STDMETHOD_(HRESULT, put_IsLocked)(VARIANT_BOOL Value);
     STDMETHOD(get_Delay)(double* Value);
@@ -66,13 +64,19 @@ public:
     STDMETHOD(get_SwitchedTerm)(long* Value);
     STDMETHOD_(HRESULT, put_SwitchedTerm)(long Value);
     STDMETHOD(get_Count)(long* Value);
-    STDMETHOD(get_NormalState)(ActionCodes* Value);
-    STDMETHOD_(HRESULT, put_NormalState)(ActionCodes Value);
-    STDMETHOD(get_State)(ActionCodes* Value);
-    STDMETHOD_(HRESULT, put_State)(ActionCodes Value);
+    STDMETHOD(get_NormalState)(VARIANT* Value);
+    STDMETHOD_(HRESULT, put_NormalState)(VARIANT Value);
+    STDMETHOD(get_State)(VARIANT* Value);
+    STDMETHOD_(HRESULT, put_State)(VARIANT Value);
     STDMETHOD(Reset)();
+    STDMETHOD(Open)();
+    STDMETHOD(Close)();
+    STDMETHOD(get_RatedCurrent)(double* Value);
+    STDMETHOD_(HRESULT, put_RatedCurrent)(double Value);
     STDMETHOD(get_idx)(long* Value);
     STDMETHOD_(HRESULT, put_idx)(long Value);
+    STDMETHOD(get_Action)(ActionCodes* Value);
+    STDMETHOD_(HRESULT, put_Action)(ActionCodes Value);
 };
 
 OBJECT_ENTRY_AUTO(__uuidof(SwtControls), CSwtControls)

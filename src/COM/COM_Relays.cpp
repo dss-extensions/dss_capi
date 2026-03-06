@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: (C) 2024-2025 Paulo Meira & contributors to DSS-Extensions
+// SPDX-FileCopyrightText: (C) 2024-2026 Paulo Meira & contributors to DSS-Extensions
 // SPDX-License-Identifier: LGPL-3.0-only
 // 
 // COM_Relays.cpp : Implementation of CRelays
@@ -177,35 +177,57 @@ STDMETHODIMP CRelays::Reset()
     return AltDSS_COM_CheckError();
 }
 
-STDMETHODIMP CRelays::get_State(ActionCodes* Value)
+STDMETHODIMP CRelays::get_State(VARIANT* Value)
 {
     if (Value == nullptr)
     {
         return E_POINTER;
     }
-    *Value = static_cast<ActionCodes>(dss_capi.Relays_Get_State(dss_capi_ctx));
-    return AltDSS_COM_CheckError();
+    if (dss_capi.DSS_Get_APILevel(dss_capi_ctx) < 20260130)
+    {
+        ::VariantClear(Value);
+        Value->vt = VT_I4;
+        Value->lVal = dss_capi.Relays_Get_State(dss_capi_ctx);
+        return AltDSS_COM_CheckError();
+    }
+    return AltDSS_COM_GetStrs(dss_capi.Relays_Get_States, Value);
 }
 
-STDMETHODIMP CRelays::put_State(ActionCodes Value)
+STDMETHODIMP CRelays::put_State(VARIANT Value)
 {
-    dss_capi.Relays_Set_State(dss_capi_ctx, static_cast<int32_t>(Value));
-    return AltDSS_COM_CheckError();
+    int32_t intValue;
+    if (AltDSS_COM_VarInt_CtrlAction(&Value, &intValue))
+    {
+        dss_capi.Relays_Set_State(dss_capi_ctx, intValue);
+        return AltDSS_COM_CheckError();
+    }
+    return AltDSS_COM_SetStrs(dss_capi.Relays_Set_States, Value);
 }
 
-STDMETHODIMP CRelays::get_NormalState(ActionCodes* Value)
+STDMETHODIMP CRelays::get_NormalState(VARIANT* Value)
 {
     if (Value == nullptr)
     {
         return E_POINTER;
     }
-    *Value = static_cast<ActionCodes>(dss_capi.Relays_Get_NormalState(dss_capi_ctx));
-    return AltDSS_COM_CheckError();
+    if (dss_capi.DSS_Get_APILevel(dss_capi_ctx) < 20260130)
+    {
+        ::VariantClear(Value);
+        Value->vt = VT_I4;
+        Value->lVal = dss_capi.Relays_Get_NormalState(dss_capi_ctx);
+        return AltDSS_COM_CheckError();        
+    }
+    return AltDSS_COM_GetStrs(dss_capi.Relays_Get_NormalStates, Value);
 }
 
-STDMETHODIMP CRelays::put_NormalState(ActionCodes Value)
+STDMETHODIMP CRelays::put_NormalState(VARIANT Value)
 {
-    dss_capi.Relays_Set_NormalState(dss_capi_ctx, static_cast<int32_t>(Value));
-    return AltDSS_COM_CheckError();
+    int32_t intValue;
+    if (AltDSS_COM_VarInt_CtrlAction(&Value, &intValue))
+    {
+        dss_capi.Relays_Set_NormalState(dss_capi_ctx, intValue);
+        return AltDSS_COM_CheckError();
+    }
+    return AltDSS_COM_SetStrs(dss_capi.Relays_Set_NormalStates, Value);
 }
 

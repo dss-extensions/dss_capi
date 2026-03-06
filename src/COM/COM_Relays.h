@@ -1,5 +1,5 @@
 
-// SPDX-FileCopyrightText: (C) 2024-2025 Paulo Meira & contributors to DSS-Extensions
+// SPDX-FileCopyrightText: (C) 2024-2026 Paulo Meira & contributors to DSS-Extensions
 // SPDX-License-Identifier: LGPL-3.0-only
 // 
 // COM_Relays.h : Declaration of CRelays
@@ -69,10 +69,10 @@ public:
     STDMETHOD(Open)();
     STDMETHOD(Close)();
     STDMETHOD(Reset)();
-    STDMETHOD(get_State)(ActionCodes* Value);
-    STDMETHOD_(HRESULT, put_State)(ActionCodes Value);
-    STDMETHOD(get_NormalState)(ActionCodes* Value);
-    STDMETHOD_(HRESULT, put_NormalState)(ActionCodes Value);
+    STDMETHOD(get_State)(VARIANT* Value);
+    STDMETHOD_(HRESULT, put_State)(VARIANT Value);
+    STDMETHOD(get_NormalState)(VARIANT* Value);
+    STDMETHOD_(HRESULT, put_NormalState)(VARIANT Value);
 };
 
 OBJECT_ENTRY_AUTO(__uuidof(Relays), CRelays)

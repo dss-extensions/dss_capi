@@ -122,14 +122,15 @@ void DummyDisposeString(const char* value)
 
 ALTDSS_ODDIE_DLL const void* ctx_New(void)
 {
-    OddieContext *ctx = (OddieContext*) calloc(1, sizeof(OddieContext));
+    OddieContext* ctx = (OddieContext*) calloc(1, sizeof(OddieContext));
     if (ctx == NULL)
     {
         return NULL;
     }
     ctx->compat_flags = 0;
+    ctx->apiLevel = 0;
 
-    // This fills "map_errors" and "strict"
+    // This fills "mapErrors" and "strict"
     Oddie_SetOptions(ctx, ODDIE_DEFAULT_CTX_OPTIONS);
 
     ctx->error_number = 0;
@@ -614,7 +615,7 @@ void oddie_map_error(const void* ctx_)
     size_t num_actual;
     int32_t dss_error;
     const char* errorDesc;
-    if (!ctx->map_errors) return;
+    if (!ctx->mapErrors) return;
     dss_error = ctx->ErrorCode();
     if (dss_error == 0)
     {
@@ -638,7 +639,7 @@ void oddie_map_error(const void* ctx_)
 ALTDSS_ODDIE_DLL int32_t ctx_Error_Get_Number(const void* ctx)
 {
     OddieContext* oddie_ctx = (OddieContext*)(ctx ? ctx : ctxPrime);
-    if (oddie_ctx->map_errors)
+    if (oddie_ctx->mapErrors)
     {
         if (!oddie_ctx->error_number)
         {
@@ -654,7 +655,7 @@ ALTDSS_ODDIE_DLL int32_t ctx_Error_Get_Number(const void* ctx)
 ALTDSS_ODDIE_DLL void ctx_Error_Set_Description(const void* ctx, const char* Value)
 {
     OddieContext* oddie_ctx = (OddieContext*) (ctx ? ctx : ctxPrime);
-    if (!oddie_ctx->map_errors)
+    if (!oddie_ctx->mapErrors)
     {
         return;
     }
@@ -665,6 +666,13 @@ void oddie_error_not_implemented(OddieContext* ctx, const char* funcname)
 {
     ctx->error_number = 2;
     strncpy(ctx->error_desc, "(Oddie) Not implemented: ", DSS_ERR_NUM_CHR);
+    strncat(ctx->error_desc, funcname, DSS_ERR_NUM_CHR - 20);
+}
+
+void oddie_error_not_available(OddieContext* ctx, const char* funcname)
+{
+    ctx->error_number = 3;
+    strncpy(ctx->error_desc, "(Oddie) Not available on this version of the DSS engine: ", DSS_ERR_NUM_CHR);
     strncat(ctx->error_desc, funcname, DSS_ERR_NUM_CHR - 20);
 }
 
@@ -808,6 +816,20 @@ int32_t oddie_check_vararray_string(OddieContext* ctx, void *ptr, int32_t ptrTyp
     }
 
     return 0;
+}
+
+void oddie_vararray_stringarray_func_setter(const OddieContext* ctx, oddie_variant_func_t func, int32_t mode, const char** ValuePtr, int32_t ValueCount)
+{
+    int32_t var_type = ODDIE_PTR_VAR_TYPE_STRING;
+    int32_t total_chars = 0;
+    void *inPtr = NULL;
+    if (oddie_join_to_char_buffer(ctx, ValuePtr, ValueCount, &total_chars))
+    {
+        return;
+    }
+    inPtr = ((OddieContext*) ctx)->char_buffer;
+    func(2, &inPtr, &var_type, &total_chars);
+    oddie_map_error(ctx);
 }
 
 void oddie_vararray_stringarray_func(OddieContext* ctx, oddie_variant_func_t func, int32_t mode, char*** resultPtr, int32_t* resultDims, char* inPtr)
@@ -1010,7 +1032,7 @@ void oddie_set_int_command(const void* ctx, const char* cmd_fmt, int32_t value)
         ctx_Error_Set_Description(ctx, "(Oddie) Could not format string for command.");
         return;
     }
-    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);    
+    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);
 }
 
 const char *oddie_get_str_property(const void* ctx, const char* className, const char* name, const char* queryCmd)
@@ -1053,7 +1075,7 @@ void oddie_set_char_property(const void* ctx, const char* className, const char*
         ctx_Error_Set_Description(ctx, "(Oddie) ERROR: could not format string for command.");
         return;
     }
-    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);    
+    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);
 }
 
 void oddie_set_str_property(const void* ctx, const char* className, const char* name, const char* prop, const char* value)
@@ -1069,7 +1091,7 @@ void oddie_set_str_property(const void* ctx, const char* className, const char* 
         ctx_Error_Set_Description(ctx, "(Oddie) ERROR: could not format string for command.");
         return;
     }
-    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);    
+    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);
 }
 
 double oddie_get_dbl_property(const void* ctx, const char* className, const char* name, const char* queryCmd)
@@ -1644,50 +1666,23 @@ int32_t oddie_join_to_char_buffer(const void* ctx, const char** ValuePtr, int32_
 
 ALTDSS_ODDIE_DLL void ctx_CktElement_Set_BusNames(const void* ctx, const char** ValuePtr, int32_t ValueCount)
 {
-    int32_t var_type = ODDIE_PTR_VAR_TYPE_STRING;
-    int32_t total_chars = 0;
-    void *inPtr = NULL;
     CTX_OR_PRIME
     ODDIE_CHECK_FUNC_VOID(CktElementV)
-    if (oddie_join_to_char_buffer(ctx, ValuePtr, ValueCount, &total_chars))
-    {
-        return;
-    }
-    inPtr = ((OddieContext*) ctx)->char_buffer;
-    ((OddieContext*) ctx)->CktElementV(1, &inPtr, &var_type, &total_chars);
-    oddie_map_error(ctx);
+    oddie_vararray_stringarray_func_setter(ctx, ((OddieContext*) ctx)->CktElementV, 1, ValuePtr, ValueCount);
 }
 
 ALTDSS_ODDIE_DLL void ctx_Fuses_Set_NormalState(const void* ctx, const char** ValuePtr, int32_t ValueCount)
 {
-    int32_t var_type = ODDIE_PTR_VAR_TYPE_STRING;
-    int32_t total_chars = 0;
-    void *inPtr = NULL;
     CTX_OR_PRIME
     ODDIE_CHECK_FUNC_VOID(FusesV)
-    if (oddie_join_to_char_buffer(ctx, ValuePtr, ValueCount, &total_chars))
-    {
-        return;
-    }
-    inPtr = ((OddieContext*) ctx)->char_buffer;
-    ((OddieContext*) ctx)->FusesV(4, &inPtr, &var_type, &total_chars);
-    oddie_map_error(ctx);
+    oddie_vararray_stringarray_func_setter(ctx, ((OddieContext*) ctx)->FusesV, 4, ValuePtr, ValueCount);
 }
 
 ALTDSS_ODDIE_DLL void ctx_Fuses_Set_State(const void* ctx, const char** ValuePtr, int32_t ValueCount)
 {
-    int32_t var_type = ODDIE_PTR_VAR_TYPE_STRING;
-    int32_t total_chars = 0;
-    void *inPtr = NULL;
     CTX_OR_PRIME
     ODDIE_CHECK_FUNC_VOID(FusesV)
-    if (oddie_join_to_char_buffer(ctx, ValuePtr, ValueCount, &total_chars))
-    {
-        return;
-    }
-    inPtr = ((OddieContext*) ctx)->char_buffer;
-    ((OddieContext*) ctx)->FusesV(2, &inPtr, &var_type, &total_chars);
-    oddie_map_error(ctx);
+    oddie_vararray_stringarray_func_setter(ctx, ((OddieContext*) ctx)->FusesV, 2, ValuePtr, ValueCount);
 }
 
 ALTDSS_ODDIE_DLL int32_t ctx_Circuit_SetActiveBus(const void* ctx, const char* BusName)
@@ -1733,46 +1728,154 @@ ALTDSS_ODDIE_DLL int32_t ctx_Circuit_SetActiveElement(const void* ctx, const cha
 
 ALTDSS_ODDIE_DLL void ctx_Relays_Set_NormalState(const void* ctx, int32_t Value)
 {
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
     char action[2];
     action[0] = Value == CTRL_CLOSE ? 'c' : 'o';
     action[1] = 0;
-    CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_VOID(RelaysS)
-    ((OddieContext*) ctx)->RelaysS(9, action);
-    oddie_map_error(ctx);
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        ODDIE_CHECK_FUNC_VOID(RelaysS)
+        ((OddieContext*) ctx)->RelaysS(9, action);
+        oddie_map_error(ctx);
+        return;
+    }
+    char** resultPtr = NULL;
+    int32_t resultDims[4] = {0, 0, 0, 0};
+    int32_t i;
+    ctx_Relays_Get_NormalStates(ctx, &resultPtr, &resultDims[0]);
+    if (!oddie_ctx->error_number)
+    {
+        for (i = 0; i < resultDims[0]; ++i)
+        {
+            if (resultPtr[i] == NULL || resultPtr[i][0] == 0)
+            {
+                oddie_set_local_error(ctx, 44, "(Oddie) Unexpected null string handling control states.");
+                break;
+            }
+            resultPtr[i][0] = action[0];
+            resultPtr[i][1] = 0;
+        }
+    }
+    if (!oddie_ctx->error_number)
+    {
+        ctx_Relays_Set_NormalStates(ctx, (const char**) resultPtr, resultDims[0]);
+    }
+    DSS_Dispose_PPAnsiChar(&resultPtr, resultDims[0]);    
 }
 
 ALTDSS_ODDIE_DLL void ctx_Relays_Set_State(const void* ctx, int32_t Value)
 {
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
     char action[2];
     action[0] = Value == CTRL_CLOSE ? 'c' : 'o';
     action[1] = 0;
-    CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_VOID(RelaysS)
-    ((OddieContext*) ctx)->RelaysS(7, action);
-    oddie_map_error(ctx);
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        ODDIE_CHECK_FUNC_VOID(RelaysS)
+        ((OddieContext*) ctx)->RelaysS(7, action);
+        oddie_map_error(ctx);
+        return;
+    }
+    char** resultPtr = NULL;
+    int32_t resultDims[4] = {0, 0, 0, 0};
+    int32_t i;
+    ctx_Relays_Get_NormalStates(ctx, &resultPtr, &resultDims[0]);
+    if (!oddie_ctx->error_number)
+    {
+        for (i = 0; i < resultDims[0]; ++i)
+        {
+            if (resultPtr[i] == NULL || resultPtr[i][0] == 0)
+            {
+                oddie_set_local_error(ctx, 44, "(Oddie) Unexpected null string handling control states.");
+                break;
+            }
+            resultPtr[i][0] = action[0];
+            resultPtr[i][1] = 0;
+        }
+    }
+    if (!oddie_ctx->error_number)
+    {
+        ctx_Relays_Set_States(ctx, (const char**) resultPtr, resultDims[0]);
+    }
+    DSS_Dispose_PPAnsiChar(&resultPtr, resultDims[0]);    
 }
 
 ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_NormalState(const void* ctx, int32_t Value)
 {
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
     char action[2];
     action[0] = Value == CTRL_CLOSE ? 'c' : 'o';
     action[1] = 0;
-    CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_VOID(ReclosersS)
-    ((OddieContext*) ctx)->ReclosersS(9, action);
-    oddie_map_error(ctx);
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        ODDIE_CHECK_FUNC_VOID(ReclosersS)
+        ((OddieContext*) ctx)->ReclosersS(9, action);
+        oddie_map_error(ctx);
+        return;
+    }
+    char** resultPtr = NULL;
+    int32_t resultDims[4] = {0, 0, 0, 0};
+    int32_t i;
+    ctx_Reclosers_Get_NormalStates(ctx, &resultPtr, &resultDims[0]);
+    if (!oddie_ctx->error_number)
+    {
+        for (i = 0; i < resultDims[0]; ++i)
+        {
+            if (resultPtr[i] == NULL || resultPtr[i][0] == 0)
+            {
+                oddie_set_local_error(ctx, 44, "(Oddie) Unexpected null string handling control states.");
+                break;
+            }
+            resultPtr[i][0] = action[0];
+            resultPtr[i][1] = 0;
+        }
+    }
+    if (!oddie_ctx->error_number)
+    {
+        ctx_Reclosers_Set_NormalStates(ctx, (const char**) resultPtr, resultDims[0]);
+    }
+    DSS_Dispose_PPAnsiChar(&resultPtr, resultDims[0]);
 }
 
 ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_State(const void* ctx, int32_t Value)
 {
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
     char action[2];
     action[0] = Value == CTRL_CLOSE ? 'c' : 'o';
     action[1] = 0;
-    CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_VOID(ReclosersS)
-    ((OddieContext*) ctx)->ReclosersS(7, action);
-    oddie_map_error(ctx);
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        ODDIE_CHECK_FUNC_VOID(ReclosersS)
+        ((OddieContext*) ctx)->ReclosersS(7, action);
+        oddie_map_error(ctx);
+        return;
+    }
+    char** resultPtr = NULL;
+    int32_t resultDims[4] = {0, 0, 0, 0};
+    int32_t i;
+    ctx_Reclosers_Get_NormalStates(ctx, &resultPtr, &resultDims[0]);
+    if (!oddie_ctx->error_number)
+    {
+        for (i = 0; i < resultDims[0]; ++i)
+        {
+            if (resultPtr[i] == NULL || resultPtr[i][0] == 0)
+            {
+                oddie_set_local_error(ctx, 44, "(Oddie) Unexpected null string handling control states.");
+                break;
+            }
+            resultPtr[i][0] = action[0];
+            resultPtr[i][1] = 0;
+        }
+    }
+    if (!oddie_ctx->error_number)
+    {
+        ctx_Reclosers_Set_States(ctx, (const char**) resultPtr, resultDims[0]);
+    }
+    DSS_Dispose_PPAnsiChar(&resultPtr, resultDims[0]);
 }
 
 int32_t oddie_map_ctrl_state(const char* state)
@@ -1784,40 +1887,119 @@ int32_t oddie_map_ctrl_state(const char* state)
     return (state[0] == 'c' || state[0] == 'C') ? CTRL_CLOSE : CTRL_OPEN;
 }
 
+int32_t oddie_map_array_to_ctrl_state(OddieContext* ctx, char** resultPtr, int32_t resultDim)
+{
+    int32_t i = 0;
+    if (resultDim == 0)
+    {
+        return CTRL_NONE;
+    }
+    int32_t actionCode = oddie_map_ctrl_state(resultPtr[0]);
+    for (i = 1; i < resultDim; ++i)
+    {
+        if (oddie_map_ctrl_state(resultPtr[i]) != actionCode)
+        {
+            oddie_set_local_error(ctx, 43, "(Oddie) Control switch states are not uniform. Please use the plural function, `...States`, which returns state per phase.");
+            return CTRL_NONE;
+        }
+    }
+    return actionCode;
+}
+
 ALTDSS_ODDIE_DLL int32_t ctx_Reclosers_Get_NormalState(const void* ctx)
 {
     CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_INT32(ReclosersS)
-    const char* res = ((OddieContext*) ctx)->ReclosersS(8, NULL);
-    oddie_map_error(ctx);
-    return oddie_map_ctrl_state(res);
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        ODDIE_CHECK_FUNC_INT32(ReclosersS)
+        const char* res = ((OddieContext*) ctx)->ReclosersS(8, NULL);
+        oddie_map_error(ctx);
+        return oddie_map_ctrl_state(res);
+    }
+
+    char** resultPtr = NULL;
+    int32_t resultDims[4] = {0, 0, 0, 0};
+    int32_t result = CTRL_NONE;
+    ctx_Reclosers_Get_NormalStates(ctx, &resultPtr, &resultDims[0]);
+    if (!oddie_ctx->error_number)
+    {
+        result = oddie_map_array_to_ctrl_state((OddieContext*) ctx, resultPtr, resultDims[0]);
+    }
+    DSS_Dispose_PPAnsiChar(&resultPtr, resultDims[0]);
+    return result;
 }
 
 ALTDSS_ODDIE_DLL int32_t ctx_Reclosers_Get_State(const void* ctx)
 {
     CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_INT32(ReclosersS)
-    const char *res = ((OddieContext*) ctx)->ReclosersS(6, NULL);
-    oddie_map_error(ctx);
-    return oddie_map_ctrl_state(res);
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        ODDIE_CHECK_FUNC_INT32(ReclosersS)
+        const char *res = ((OddieContext*) ctx)->ReclosersS(6, NULL);
+        oddie_map_error(ctx);
+        return oddie_map_ctrl_state(res);
+    }
+
+    char** resultPtr = NULL;
+    int32_t resultDims[4] = {0, 0, 0, 0};
+    int32_t result = CTRL_NONE;
+    ctx_Reclosers_Get_States(ctx, &resultPtr, &resultDims[0]);
+    if (!oddie_ctx->error_number)
+    {
+        result = oddie_map_array_to_ctrl_state((OddieContext*) ctx, resultPtr, resultDims[0]);
+    }
+    DSS_Dispose_PPAnsiChar(&resultPtr, resultDims[0]);
+    return result;
 }
 
 ALTDSS_ODDIE_DLL int32_t ctx_Relays_Get_NormalState(const void* ctx)
 {
     CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_INT32(RelaysS)
-    const char *res = ((OddieContext*) ctx)->RelaysS(8, 0);
-    oddie_map_error(ctx);
-    return oddie_map_ctrl_state(res);
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        ODDIE_CHECK_FUNC_INT32(RelaysS)
+        const char *res = ((OddieContext*) ctx)->RelaysS(8, 0);
+        oddie_map_error(ctx);
+        return oddie_map_ctrl_state(res);
+    }
+
+    char** resultPtr = NULL;
+    int32_t resultDims[4] = {0, 0, 0, 0};
+    int32_t result = CTRL_NONE;
+    ctx_Relays_Get_NormalStates(ctx, &resultPtr, &resultDims[0]);
+    if (!oddie_ctx->error_number)
+    {
+        result = oddie_map_array_to_ctrl_state((OddieContext*) ctx, resultPtr, resultDims[0]);
+    }
+    DSS_Dispose_PPAnsiChar(&resultPtr, resultDims[0]);
+    return result;
 }
 
 ALTDSS_ODDIE_DLL int32_t ctx_Relays_Get_State(const void* ctx)
 {
     CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_INT32(RelaysS)
-    const char *res = ((OddieContext*) ctx)->RelaysS(6, 0);
-    oddie_map_error(ctx);
-    return oddie_map_ctrl_state(res);
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        ODDIE_CHECK_FUNC_INT32(RelaysS)
+        const char *res = ((OddieContext*) ctx)->RelaysS(6, 0);
+        oddie_map_error(ctx);
+        return oddie_map_ctrl_state(res);
+    }
+
+    char** resultPtr = NULL;
+    int32_t resultDims[4] = {0, 0, 0, 0};
+    int32_t result = CTRL_NONE;
+    ctx_Relays_Get_States(ctx, &resultPtr, &resultDims[0]);
+    if (!oddie_ctx->error_number)
+    {
+        result = oddie_map_array_to_ctrl_state((OddieContext*) ctx, resultPtr, resultDims[0]);
+    }
+    DSS_Dispose_PPAnsiChar(&resultPtr, resultDims[0]);
+    return result;
 }
 
 ALTDSS_ODDIE_DLL void Oddie_SetLibOptions(const char* libname, uint32_t* liboptions)
@@ -1839,7 +2021,7 @@ ALTDSS_ODDIE_DLL void Oddie_SetOptions(const void *ctx, uint32_t flags)
         return;
     }
 
-    ((OddieContext*) ctx)->map_errors = (flags & OddieOptionFlags_DoNotMapErrors) == 0;
+    ((OddieContext*) ctx)->mapErrors = (flags & OddieOptionFlags_DoNotMapErrors) == 0;
     ((OddieContext*) ctx)->strict = (flags & OddieOptionFlags_Strict) != 0;
 }
 
@@ -1994,7 +2176,7 @@ ALTDSS_ODDIE_DLL void ctx_Loads_Set_Phases(const void* ctx, int32_t Value)
         ctx_Error_Set_Description(ctx, "(Oddie) Could not format string for command.");
         return;
     }
-    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);    
+    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);
 }
 
 ALTDSS_ODDIE_DLL int32_t ctx_WindGens_Get_Phases(const void* ctx)
@@ -2018,7 +2200,7 @@ ALTDSS_ODDIE_DLL void ctx_WindGens_Set_Phases(const void* ctx, int32_t Value)
         ctx_Error_Set_Description(ctx, "(Oddie) Could not format string for command.");
         return;
     }
-    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);    
+    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);
 }
 
 ALTDSS_ODDIE_DLL void ctx_CapControls_Reset(const void* ctx)
@@ -2058,7 +2240,7 @@ ALTDSS_ODDIE_DLL void ctx_SwtControls_Reset(const void* ctx)
     CTX_OR_PRIME
     ODDIE_CHECK_FUNC_VOID(SwtControlsI)
     int32_t res;
-    res = ((OddieContext*) ctx)->SwtControlsI(11, 0);
+    res = ((OddieContext*) ctx)->SwtControlsI((((OddieContext*) ctx)->apiLevel < 20260130) ? 11 : 9, 0);
     if (res != -1)
     {
         oddie_map_error(ctx);
@@ -2069,70 +2251,200 @@ ALTDSS_ODDIE_DLL void ctx_SwtControls_Reset(const void* ctx)
     oddie_set_char_property(ctx, "SwtControl", ctx_SwtControls_Get_Name(ctx), "Reset", 'y');
 }
 
+ALTDSS_ODDIE_DLL void ctx_SwtControls_Close(const void* ctx)
+{
+    CTX_OR_PRIME
+    if (((OddieContext*) ctx)->apiLevel >= 20260130)
+    {
+        ODDIE_CHECK_FUNC_VOID(SwtControlsI)
+        int32_t res;
+        res = ((OddieContext*) ctx)->SwtControlsI(8, 0);
+        if (res != -1)
+        {
+            oddie_map_error(ctx);
+            return;
+        }
+    }
+    // Fallback for previous versions
+    oddie_set_char_property(ctx, "SwtControl", ctx_SwtControls_Get_Name(ctx), "Action", 'c');
+}
+
+ALTDSS_ODDIE_DLL void ctx_SwtControls_Open(const void* ctx)
+{
+    CTX_OR_PRIME
+    if (((OddieContext*) ctx)->apiLevel >= 20260130)
+    {
+        ODDIE_CHECK_FUNC_VOID(SwtControlsI)
+        int32_t res;
+        res = ((OddieContext*) ctx)->SwtControlsI(7, 0);
+        if (res != -1)
+        {
+            oddie_map_error(ctx);
+            return;
+        }
+    }
+    // Fallback for previous versions
+    oddie_set_char_property(ctx, "SwtControl", ctx_SwtControls_Get_Name(ctx), "Action", 'o');
+}
+
 ALTDSS_ODDIE_DLL int32_t ctx_SwtControls_Get_NormalState(const void* ctx)
 {
     CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_INT32(SwtControlsI)
-    int32_t res;
-    res = ((OddieContext*) ctx)->SwtControlsI(9, 0);
-    if (res != -1)
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
     {
-        oddie_map_error(ctx);
-        return res;
+        ODDIE_CHECK_FUNC_INT32(SwtControlsI)
+        int32_t res;
+        res = ((OddieContext*) ctx)->SwtControlsI(9, 0);
+        if (res != -1)
+        {
+            oddie_map_error(ctx);
+            return res;
+        }
+
+        // Fallback for previous versions
+        char r = (char) oddie_get_int_property(ctx, "SwtControl", ctx_SwtControls_Get_Name(ctx), "? Normal", true);
+        return (r == 'c' || r == 'C') ? CTRL_CLOSE : ((r == 'o' || r == 'O') ? CTRL_OPEN : CTRL_NONE);
     }
 
-    // Fallback for previous versions
-    char r = (char) oddie_get_int_property(ctx, "SwtControl", ctx_SwtControls_Get_Name(ctx), "? Normal", true);
-    return (r == 'c' || r == 'C') ? CTRL_CLOSE : ((r == 'o' || r == 'O') ? CTRL_OPEN : CTRL_NONE);
+    char** resultPtr = NULL;
+    int32_t resultDims[4] = {0, 0, 0, 0};
+    int32_t result = CTRL_NONE;
+    ctx_SwtControls_Get_NormalStates(ctx, &resultPtr, &resultDims[0]);
+    if (!oddie_ctx->error_number)
+    {
+        result = oddie_map_array_to_ctrl_state((OddieContext*) ctx, resultPtr, resultDims[0]);
+    }
+    DSS_Dispose_PPAnsiChar(&resultPtr, resultDims[0]);
+    return result;
 }
 
 ALTDSS_ODDIE_DLL int32_t ctx_SwtControls_Get_State(const void* ctx)
 {
     CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_INT32(SwtControlsI)
-    int32_t res;
-    res = ((OddieContext*) ctx)->SwtControlsI(12, 0);
-    if (res != -1)
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
     {
-        oddie_map_error(ctx);
-        return res;
+        ODDIE_CHECK_FUNC_INT32(SwtControlsI)
+        int32_t res;
+        res = ((OddieContext*) ctx)->SwtControlsI(12, 0);
+        if (res != -1)
+        {
+            oddie_map_error(ctx);
+            return res;
+        }
+
+        // Fallback for previous versions
+        char r = (char) oddie_get_int_property(ctx, "SwtControl", ctx_SwtControls_Get_Name(ctx), "? State", true);
+        return (r == 'c' || r == 'C') ? CTRL_CLOSE : ((r == 'o' || r == 'O') ? CTRL_OPEN : CTRL_NONE);
     }
 
-    // Fallback for previous versions
-    char r = (char) oddie_get_int_property(ctx, "SwtControl", ctx_SwtControls_Get_Name(ctx), "? State", true);
-    return (r == 'c' || r == 'C') ? CTRL_CLOSE : ((r == 'o' || r == 'O') ? CTRL_OPEN : CTRL_NONE);
+    char** resultPtr = NULL;
+    int32_t resultDims[4] = {0, 0, 0, 0};
+    int32_t result = CTRL_NONE;
+    ctx_SwtControls_Get_States(ctx, &resultPtr, &resultDims[0]);
+    if (!oddie_ctx->error_number)
+    {
+        result = oddie_map_array_to_ctrl_state((OddieContext*) ctx, resultPtr, resultDims[0]);
+    }
+    DSS_Dispose_PPAnsiChar(&resultPtr, resultDims[0]);
+    return result;
 }
 
 ALTDSS_ODDIE_DLL void ctx_SwtControls_Set_State(const void* ctx, int32_t Value)
 {
     CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_VOID(SwtControlsI)
-    int32_t res;
-    res = ((OddieContext*) ctx)->SwtControlsI(13, Value);
-    if (res != -1)
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+    char action[2];
+    action[0] = Value == CTRL_CLOSE ? 'c' : 'o';
+    action[1] = 0;
+
+    if (oddie_ctx->apiLevel < 20260130)
     {
-        oddie_map_error(ctx);
+        ODDIE_CHECK_FUNC_VOID(SwtControlsI)
+        int32_t res;
+        res = ((OddieContext*) ctx)->SwtControlsI(13, Value);
+        if (res != -1)
+        {
+            oddie_map_error(ctx);
+            return;
+        }
+
+        // Fallback for previous versions    
+        oddie_set_char_property(ctx, "SwtControl", ctx_SwtControls_Get_Name(ctx), "State", Value == CTRL_CLOSE ? 'c' : 'o');
         return;
     }
-
-    // Fallback for previous versions    
-    oddie_set_char_property(ctx, "SwtControl", ctx_SwtControls_Get_Name(ctx), "State", Value == CTRL_CLOSE ? 'c' : 'o');
+    char** resultPtr = NULL;
+    int32_t resultDims[4] = {0, 0, 0, 0};
+    int32_t i;
+    ctx_SwtControls_Get_NormalStates(ctx, &resultPtr, &resultDims[0]);
+    if (!oddie_ctx->error_number)
+    {
+        for (i = 0; i < resultDims[0]; ++i)
+        {
+            if (resultPtr[i] == NULL || resultPtr[i][0] == 0)
+            {
+                oddie_set_local_error(ctx, 44, "(Oddie) Unexpected null string handling control states.");
+                break;
+            }
+            resultPtr[i][0] = action[0];
+            resultPtr[i][1] = 0;
+        }
+    }
+    if (!oddie_ctx->error_number)
+    {
+        ctx_SwtControls_Set_States(ctx, (const char**) resultPtr, resultDims[0]);
+    }
+    DSS_Dispose_PPAnsiChar(&resultPtr, resultDims[0]);      
 }
 
 ALTDSS_ODDIE_DLL void ctx_SwtControls_Set_NormalState(const void* ctx, int32_t Value)
 {
     CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_VOID(SwtControlsI)
-    int32_t res;
-    res = ((OddieContext*) ctx)->SwtControlsI(10, Value);
-    if (res != -1)
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+    char action[2];
+    action[0] = Value == CTRL_CLOSE ? 'c' : 'o';
+    action[1] = 0;
+
+    if (oddie_ctx->apiLevel < 20260130)
     {
-        oddie_map_error(ctx);
+        ODDIE_CHECK_FUNC_VOID(SwtControlsI)
+        int32_t res;
+        res = ((OddieContext*) ctx)->SwtControlsI(10, Value);
+        if (res != -1)
+        {
+            oddie_map_error(ctx);
+            return;
+        }
+
+        // Fallback for previous versions
+        oddie_set_char_property(ctx, "SwtControl", ctx_SwtControls_Get_Name(ctx), "Normal", Value == CTRL_CLOSE ? 'c' : 'o');
         return;
     }
-
-    // Fallback for previous versions    
-    oddie_set_char_property(ctx, "SwtControl", ctx_SwtControls_Get_Name(ctx), "Normal", Value == CTRL_CLOSE ? 'c' : 'o');
+    char** resultPtr = NULL;
+    int32_t resultDims[4] = {0, 0, 0, 0};
+    int32_t i;
+    ctx_SwtControls_Get_NormalStates(ctx, &resultPtr, &resultDims[0]);
+    if (!oddie_ctx->error_number)
+    {
+        for (i = 0; i < resultDims[0]; ++i)
+        {
+            if (resultPtr[i] == NULL || resultPtr[i][0] == 0)
+            {
+                oddie_set_local_error(ctx, 44, "(Oddie) Unexpected null string handling control states.");
+                break;
+            }
+            resultPtr[i][0] = action[0];
+            resultPtr[i][1] = 0;
+        }
+    }
+    if (!oddie_ctx->error_number)
+    {
+        ctx_SwtControls_Set_NormalStates(ctx, (const char**) resultPtr, resultDims[0]);
+    }
+    DSS_Dispose_PPAnsiChar(&resultPtr, resultDims[0]);    
 }
 
 ALTDSS_ODDIE_DLL void ctx_DSSProperty_Set_Index(const void* ctx, int32_t Value)
@@ -2386,7 +2698,7 @@ ALTDSS_ODDIE_DLL void ctx_Generators_Set_Class_(const void* ctx, int32_t Value)
         ctx_Error_Set_Description(ctx, "(Oddie) Could not format string for command.");
         return;
     }
-    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);    
+    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);
 }
 
 ALTDSS_ODDIE_DLL const char* ctx_Generators_Get_Bus1(const void* ctx)
@@ -2491,7 +2803,7 @@ ALTDSS_ODDIE_DLL void ctx_WindGens_Set_Class_(const void* ctx, int32_t Value)
         ctx_Error_Set_Description(ctx, "(Oddie) Could not format string for command.");
         return;
     }
-    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);    
+    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);
 }
 
 ALTDSS_ODDIE_DLL void ctx_WindGens_Set_Bus1(const void* ctx, const char* Value)
@@ -3422,7 +3734,7 @@ ALTDSS_ODDIE_DLL void ctx_Reactors_Set_Phases(const void* ctx, int32_t Value)
         ctx_Error_Set_Description(ctx, "(Oddie) Could not format string for command.");
         return;
     }
-    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);    
+    ctx_Text_Set_Command(ctx, oddie_ctx->char_buffer);
 }
 
 ALTDSS_ODDIE_DLL const char* ctx_ActiveClass_Get_ActiveClassName(const void* ctx)
@@ -5512,6 +5824,140 @@ ALTDSS_ODDIE_DLL void ctx_DSS_Get_UserClasses(const void* ctx, char*** ResultPtr
     oddie_vararray_stringarray_func((OddieContext*) ctx, ((OddieContext*) ctx)->DSSV, 1, ResultPtr, ResultDims, NULL);
 }
 
+ALTDSS_ODDIE_DLL int32_t ctx_DSS_Get_APILevel(const void* ctx)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+    if (oddie_ctx->apiLevel)
+    {
+        return oddie_ctx->apiLevel;
+    }
+
+    const char* ver = ctx_DSS_Get_Version(ctx);
+
+    oddie_ctx->apiLevel = -1;
+
+    // First check for OpenDSS-C
+    if (strstr(ver, "@ C++"))
+    {
+        // OpenDSS-C version strings are unreliable (the devs don't seem to update it),
+        // so we need to manually check what works and decide about the the API level
+        // heuristically.
+        const bool circuitExisted = ctx_Circuit_Get_NumNodes(ctx) > 0;
+        if (!circuitExisted)
+        {
+            ctx_Text_Set_Command(ctx, "new circuit.test"); // Avoid ClearAll
+        }
+        ctx_Text_Set_Command(ctx, "new Vsource.ODDIE_VSRC_PROBE Enabled=false");
+        ctx_Text_Set_Command(ctx, "new Fuse.ODDIE_FUSE_PROBE MonitoredObj=Vsource.ODDIE_VSRC_PROBE Enabled=false");
+        ctx_Text_Set_Command(ctx, "edit Fuse.ODDIE_FUSE_PROBE CurveMultiplier=2");
+        if (ctx_Error_Get_Number(ctx) != 0)
+        {
+            // We do not need to probe versions between 20241122 and 20260130
+            // since Oddie should have fallback code already.
+            oddie_ctx->apiLevel = 20241122;
+            if (!circuitExisted)
+            {
+                ctx_Text_Set_Command(ctx, "clear"); // Avoid ClearAll
+            }
+            return oddie_ctx->apiLevel;
+        }
+        if (!circuitExisted)
+        {
+            ctx_Text_Set_Command(ctx, "clear"); // Avoid ClearAll
+        }
+
+        //TODO: if the version string becomes reliable, we can just enable the WIN32 ifdef for
+        //      everything after some initial consistency checks.
+        oddie_ctx->apiLevel = 20260130;
+        return oddie_ctx->apiLevel;
+    }
+
+    // Check if it is a Delphi OpenDSSDirect.DLL
+#ifdef WIN32
+    // e.g. Version 11.0.0.1
+    if (strncmp(ver, "Version ", 7) == 0)
+    {
+        if (strncmp(ver + 8, "11.0.", 5) == 0)
+        {
+            oddie_ctx->apiLevel = 20260130;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "10.2.", 5) == 0)
+        {
+            oddie_ctx->apiLevel = 20250326;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "10.1.", 5) == 0)
+        {
+            oddie_ctx->apiLevel = 20241122;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "10.0.", 5) == 0)
+        {
+            oddie_ctx->apiLevel = 20240530;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "9.8.", 4) == 0)
+        {
+            oddie_ctx->apiLevel = 20240131;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "9.7.", 4) == 0)
+        {
+            oddie_ctx->apiLevel = 20230923;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "9.6.", 4) == 0)
+        {
+            oddie_ctx->apiLevel = 20221222;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "9.5.", 4) == 0)
+        {
+            oddie_ctx->apiLevel = 20220822;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "9.4.", 4) == 0)
+        {
+            oddie_ctx->apiLevel = 20211112;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "9.3.", 4) == 0)
+        {
+            oddie_ctx->apiLevel = 20210623;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "9.2.", 4) == 0)
+        {
+            oddie_ctx->apiLevel = 20210126;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "9.1.", 4) == 0)
+        {
+            oddie_ctx->apiLevel = 20200818;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "9.", 2) == 0)
+        {
+            oddie_ctx->apiLevel = 20200101;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "8.", 2) == 0)
+        {
+            oddie_ctx->apiLevel = 20191201;
+            return oddie_ctx->apiLevel;
+        }
+        if (strncmp(ver + 8, "7.", 2) == 0)
+        {
+            oddie_ctx->apiLevel = 20180101;
+            return oddie_ctx->apiLevel;
+        }
+    }
+#endif
+    return oddie_ctx->apiLevel;
+}
+
 ALTDSS_ODDIE_DLL const char* ctx_DSS_Get_Version(const void* ctx)
 {
     CTX_OR_PRIME
@@ -5561,6 +6007,12 @@ ALTDSS_ODDIE_DLL uint16_t ctx_DSS_Start(const void* ctx, int32_t code)
     uint16_t res;
     res = ((OddieContext*) ctx)->DSSI(3, code);
     oddie_map_error(ctx);
+
+    if (!((OddieContext*) ctx)->error_number)
+    {
+        ctx_DSS_Get_APILevel(ctx);
+    }
+
     return res;
 }
 
@@ -5821,6 +6273,13 @@ ALTDSS_ODDIE_DLL void ctx_Fuses_Set_idx(const void* ctx, int32_t Value)
 ALTDSS_ODDIE_DLL double ctx_Fuses_Get_CurveMultiplier(const void* ctx)
 {
     CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Fuses_Get_CurveMultiplier");
+        return 0.0;
+    }
     ODDIE_CHECK_FUNC_FLOAT64(FusesF)
     double res;
     res = ((OddieContext*) ctx)->FusesF(4, 0);
@@ -5830,6 +6289,14 @@ ALTDSS_ODDIE_DLL double ctx_Fuses_Get_CurveMultiplier(const void* ctx)
 
 ALTDSS_ODDIE_DLL void ctx_Fuses_Set_CurveMultiplier(const void* ctx, double Value)
 {
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Fuses_Set_CurveMultiplier");
+        return;
+    }
     ODDIE_CHECK_FUNC_VOID(FusesF)
     ((OddieContext*) ctx)->FusesF(5, Value);
     oddie_map_error(ctx);
@@ -5838,6 +6305,13 @@ ALTDSS_ODDIE_DLL void ctx_Fuses_Set_CurveMultiplier(const void* ctx, double Valu
 ALTDSS_ODDIE_DLL double ctx_Fuses_Get_InterruptingRating(const void* ctx)
 {
     CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Fuses_Get_InterruptingRating");
+        return 0.0;
+    }
     ODDIE_CHECK_FUNC_FLOAT64(FusesF)
     double res;
     res = ((OddieContext*) ctx)->FusesF(6, 0);
@@ -5847,6 +6321,14 @@ ALTDSS_ODDIE_DLL double ctx_Fuses_Get_InterruptingRating(const void* ctx)
 
 ALTDSS_ODDIE_DLL void ctx_Fuses_Set_InterruptingRating(const void* ctx, double Value)
 {
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Fuses_Set_InterruptingRating");
+        return;
+    }
     ODDIE_CHECK_FUNC_VOID(FusesF)
     ((OddieContext*) ctx)->FusesF(7, Value);
     oddie_map_error(ctx);
@@ -10001,6 +10483,13 @@ ALTDSS_ODDIE_DLL double ctx_Reclosers_Get_GroundInst(const void* ctx)
 ALTDSS_ODDIE_DLL double ctx_Reclosers_Get_GroundTrip(const void* ctx)
 {
     CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel >= 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Get_GroundTrip");
+        return 0.0;
+    }
     ODDIE_CHECK_FUNC_FLOAT64(ReclosersF)
     double res;
     res = ((OddieContext*) ctx)->ReclosersF(4, 0);
@@ -10071,6 +10560,13 @@ ALTDSS_ODDIE_DLL double ctx_Reclosers_Get_PhaseInst(const void* ctx)
 ALTDSS_ODDIE_DLL double ctx_Reclosers_Get_PhaseTrip(const void* ctx)
 {
     CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel >= 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Get_PhaseTrip");
+        return 0.0;
+    }
     ODDIE_CHECK_FUNC_FLOAT64(ReclosersF)
     double res;
     res = ((OddieContext*) ctx)->ReclosersF(0, 0);
@@ -10157,6 +10653,13 @@ ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_GroundInst(const void* ctx, double Value
 ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_GroundTrip(const void* ctx, double Value)
 {
     CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel >= 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Set_GroundTrip");
+        return;
+    }
     ODDIE_CHECK_FUNC_VOID(ReclosersF)
     ((OddieContext*) ctx)->ReclosersF(5, Value);
     oddie_map_error(ctx);
@@ -10205,6 +10708,13 @@ ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_PhaseInst(const void* ctx, double Value)
 ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_PhaseTrip(const void* ctx, double Value)
 {
     CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel >= 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Set_PhaseTrip");
+        return;
+    }
     ODDIE_CHECK_FUNC_VOID(ReclosersF)
     ((OddieContext*) ctx)->ReclosersF(1, Value);
     oddie_map_error(ctx);
@@ -12926,6 +13436,14 @@ ALTDSS_ODDIE_DLL void ctx_Storages_Set_puSOC(const void* ctx, double Value)
 ALTDSS_ODDIE_DLL int32_t ctx_SwtControls_Get_Action(const void* ctx)
 {
     CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel >= 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "SwtControls_Get_Action");
+        return CTRL_NONE;
+    }
+
     ODDIE_CHECK_FUNC_INT32(SwtControlsI)
     int32_t res;
     res = ((OddieContext*) ctx)->SwtControlsI(2, 0);
@@ -12944,7 +13462,7 @@ ALTDSS_ODDIE_DLL int32_t ctx_SwtControls_Get_Count(const void* ctx)
     CTX_OR_PRIME
     ODDIE_CHECK_FUNC_INT32(SwtControlsI)
     int32_t res;
-    res = ((OddieContext*) ctx)->SwtControlsI(8, 0);
+    res = ((OddieContext*) ctx)->SwtControlsI((((OddieContext*) ctx)->apiLevel < 20260130) ? 8 : 6, 0);
     oddie_map_error(ctx);
     return res;
 }
@@ -12974,7 +13492,7 @@ ALTDSS_ODDIE_DLL uint16_t ctx_SwtControls_Get_IsLocked(const void* ctx)
     CTX_OR_PRIME
     ODDIE_CHECK_FUNC_UINT16(SwtControlsI)
     uint16_t res;
-    res = ((OddieContext*) ctx)->SwtControlsI(4, 0);
+    res = ((OddieContext*) ctx)->SwtControlsI((((OddieContext*) ctx)->apiLevel < 20260130) ? 4 : 2, 0);
     oddie_map_error(ctx);
     return res;
 }
@@ -13014,7 +13532,7 @@ ALTDSS_ODDIE_DLL int32_t ctx_SwtControls_Get_SwitchedTerm(const void* ctx)
     CTX_OR_PRIME
     ODDIE_CHECK_FUNC_INT32(SwtControlsI)
     int32_t res;
-    res = ((OddieContext*) ctx)->SwtControlsI(6, 0);
+    res = ((OddieContext*) ctx)->SwtControlsI((((OddieContext*) ctx)->apiLevel < 20260130) ? 6 : 4, 0);
     oddie_map_error(ctx);
     return res;
 }
@@ -13022,9 +13540,46 @@ ALTDSS_ODDIE_DLL int32_t ctx_SwtControls_Get_SwitchedTerm(const void* ctx)
 ALTDSS_ODDIE_DLL void ctx_SwtControls_Set_Action(const void* ctx, int32_t Value)
 {
     CTX_OR_PRIME
-    ODDIE_CHECK_FUNC_VOID(SwtControlsI)
-    ((OddieContext*) ctx)->SwtControlsI(3, Value);
-    oddie_map_error(ctx);
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        ODDIE_CHECK_FUNC_VOID(SwtControlsI)
+        ((OddieContext*) ctx)->SwtControlsI(3, Value);
+        oddie_map_error(ctx);
+    }
+
+    // Starting on 20260130, Action is not available; let's simulate it
+    switch(Value)
+    {
+        case CTRL_OPEN:
+        {
+            ctx_SwtControls_Open(ctx);
+            return;
+        }
+        case CTRL_CLOSE:
+        {
+            ctx_SwtControls_Open(ctx);
+            return;
+        }
+        case CTRL_RESET:
+        {
+            ctx_SwtControls_Reset(ctx);
+            return;
+        }
+        case CTRL_LOCK:
+        {
+            ctx_SwtControls_Set_IsLocked(ctx, 1);
+            return;
+        }
+        case CTRL_UNLOCK:
+        {
+            ctx_SwtControls_Set_IsLocked(ctx, 0);
+            return;
+        }
+        default:
+            return;
+    }
 }
 
 ALTDSS_ODDIE_DLL void ctx_SwtControls_Set_Delay(const void* ctx, double Value)
@@ -13039,7 +13594,7 @@ ALTDSS_ODDIE_DLL void ctx_SwtControls_Set_IsLocked(const void* ctx, uint16_t Val
 {
     CTX_OR_PRIME
     ODDIE_CHECK_FUNC_VOID(SwtControlsI)
-    ((OddieContext*) ctx)->SwtControlsI(5, Value);
+    ((OddieContext*) ctx)->SwtControlsI((((OddieContext*) ctx)->apiLevel < 20260130) ? 5 : 3, Value);
     oddie_map_error(ctx);
 }
 
@@ -13063,7 +13618,7 @@ ALTDSS_ODDIE_DLL void ctx_SwtControls_Set_SwitchedTerm(const void* ctx, int32_t 
 {
     CTX_OR_PRIME
     ODDIE_CHECK_FUNC_VOID(SwtControlsI)
-    ((OddieContext*) ctx)->SwtControlsI(7, Value);
+    ((OddieContext*) ctx)->SwtControlsI((((OddieContext*) ctx)->apiLevel < 20260130) ? 7 : 5, Value);
     oddie_map_error(ctx);
 }
 
@@ -15281,4 +15836,396 @@ ALTDSS_ODDIE_DLL void ctx_YMatrix_SetGeneratordQdV(const void* ctx)
 {
     CTX_OR_PRIME
     oddie_error_not_implemented((OddieContext*) ctx, "YMatrix_SetGeneratordQdV");
+}
+
+ALTDSS_ODDIE_DLL void ctx_Reclosers_Get_States(const void* ctx, char*** ResultPtr, int32_t* ResultDims)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Get_States");
+        return;
+    }
+
+    oddie_vararray_stringarray_func((OddieContext*) ctx, ((OddieContext*) ctx)->ReclosersV, 2, ResultPtr, ResultDims, NULL);
+}
+
+ALTDSS_ODDIE_DLL void ctx_Reclosers_Get_NormalStates(const void* ctx, char*** ResultPtr, int32_t* ResultDims)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Get_NormalStates");
+        return;
+    }
+
+    oddie_vararray_stringarray_func((OddieContext*) ctx, ((OddieContext*) ctx)->ReclosersV, 4, ResultPtr, ResultDims, NULL);
+}
+
+ALTDSS_ODDIE_DLL void ctx_Relays_Get_States(const void* ctx, char*** ResultPtr, int32_t* ResultDims)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Relays_Get_States");
+        return;
+    }
+
+    oddie_vararray_stringarray_func((OddieContext*) ctx, ((OddieContext*) ctx)->RelaysV, 1, ResultPtr, ResultDims, NULL);
+}
+
+ALTDSS_ODDIE_DLL void ctx_Relays_Get_NormalStates(const void* ctx, char*** ResultPtr, int32_t* ResultDims)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Relays_Get_NormalStates");
+        return;
+    }
+
+    oddie_vararray_stringarray_func((OddieContext*) ctx, ((OddieContext*) ctx)->RelaysV, 3, ResultPtr, ResultDims, NULL);
+}
+
+ALTDSS_ODDIE_DLL void ctx_SwtControls_Get_States(const void* ctx, char*** ResultPtr, int32_t* ResultDims)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "SwtControls_Get_States");
+        return;
+    }
+
+    oddie_vararray_stringarray_func((OddieContext*) ctx, ((OddieContext*) ctx)->SwtControlsV, 3, ResultPtr, ResultDims, NULL);
+}
+
+ALTDSS_ODDIE_DLL void ctx_SwtControls_Get_NormalStates(const void* ctx, char*** ResultPtr, int32_t* ResultDims)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "SwtControls_Get_NormalStates");
+        return;
+    }
+
+    oddie_vararray_stringarray_func((OddieContext*) ctx, ((OddieContext*) ctx)->SwtControlsV, 1, ResultPtr, ResultDims, NULL);
+}
+
+ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_States(const void* ctx, const char** ValuePtr, int32_t ValueCount)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Set_States");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(ReclosersV)
+    oddie_vararray_stringarray_func_setter(oddie_ctx, oddie_ctx->ReclosersV, 3, ValuePtr, ValueCount);
+}
+
+ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_NormalStates(const void* ctx, const char** ValuePtr, int32_t ValueCount)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Set_NormalStates");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(ReclosersV)
+    oddie_vararray_stringarray_func_setter(oddie_ctx, oddie_ctx->ReclosersV, 5, ValuePtr, ValueCount);
+}
+
+ALTDSS_ODDIE_DLL void ctx_Relays_Set_States(const void* ctx, const char** ValuePtr, int32_t ValueCount)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Relays_Set_States");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(RelaysV)
+    oddie_vararray_stringarray_func_setter(oddie_ctx, oddie_ctx->RelaysV, 2, ValuePtr, ValueCount);
+}
+
+ALTDSS_ODDIE_DLL void ctx_Relays_Set_NormalStates(const void* ctx, const char** ValuePtr, int32_t ValueCount)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Relays_Set_NormalStates");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(RelaysV)
+    oddie_vararray_stringarray_func_setter(oddie_ctx, oddie_ctx->RelaysV, 4, ValuePtr, ValueCount);
+}
+
+ALTDSS_ODDIE_DLL void ctx_SwtControls_Set_States(const void* ctx, const char** ValuePtr, int32_t ValueCount)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "SwtControls_Set_States");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(SwtControlsV)
+    oddie_vararray_stringarray_func_setter(oddie_ctx, oddie_ctx->SwtControlsV, 2, ValuePtr, ValueCount);
+}
+
+ALTDSS_ODDIE_DLL void ctx_SwtControls_Set_NormalStates(const void* ctx, const char** ValuePtr, int32_t ValueCount)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "SwtControls_Set_NormalStates");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(SwtControlsV)
+    oddie_vararray_stringarray_func_setter(oddie_ctx, oddie_ctx->SwtControlsV, 4, ValuePtr, ValueCount);
+}    
+
+ALTDSS_ODDIE_DLL double ctx_SwtControls_Get_RatedCurrent(const void* ctx)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "SwtControls_Get_RatedCurrent");
+        return -1.0;
+    }
+    ODDIE_CHECK_FUNC_FLOAT64(SwtControlsF)
+    double res;
+    res = ((OddieContext*) ctx)->SwtControlsF(2, 0);
+    oddie_map_error(ctx);
+    return res;
+}
+
+ALTDSS_ODDIE_DLL void ctx_SwtControls_Set_RatedCurrent(const void* ctx, double Value)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "SwtControls_Set_RatedCurrent");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(SwtControlsF)
+    ((OddieContext*) ctx)->SwtControlsF(3, Value);
+    oddie_map_error(ctx);
+}
+
+ALTDSS_ODDIE_DLL double ctx_Reclosers_Get_RatedCurrent(const void* ctx)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Get_RatedCurrent");
+        return -1.0;
+    }
+    ODDIE_CHECK_FUNC_FLOAT64(ReclosersF)
+    double res;
+    res = ((OddieContext*) ctx)->ReclosersF(12, 0);
+    oddie_map_error(ctx);
+    return res;
+}
+
+ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_RatedCurrent(const void* ctx, double Value)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Set_RatedCurrent");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(ReclosersF)
+    ((OddieContext*) ctx)->ReclosersF(13, Value);
+    oddie_map_error(ctx);
+}
+
+ALTDSS_ODDIE_DLL double ctx_Reclosers_Get_InterruptingRating(const void* ctx)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Get_InterruptingRating");
+        return 0.0;
+    }
+    ODDIE_CHECK_FUNC_FLOAT64(ReclosersF)
+    double res;
+    res = ((OddieContext*) ctx)->ReclosersF(14, 0);
+    oddie_map_error(ctx);
+    return res;
+}
+
+ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_InterruptingRating(const void* ctx, double Value)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Set_InterruptingRating");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(ReclosersF)
+    ((OddieContext*) ctx)->ReclosersF(15, Value);
+    oddie_map_error(ctx);
+}
+
+ALTDSS_ODDIE_DLL double ctx_Reclosers_Get_PhSlowPickup(const void* ctx)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Get_PhSlowPickup");
+        return 0.0;
+    }
+    ODDIE_CHECK_FUNC_FLOAT64(ReclosersF)
+    double res;
+    res = ((OddieContext*) ctx)->ReclosersF(8, 0);
+    oddie_map_error(ctx);
+    return res;
+}
+
+ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_PhSlowPickup(const void* ctx, double Value)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Set_PhSlowPickup");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(ReclosersF)
+    ((OddieContext*) ctx)->ReclosersF(9, Value);
+    oddie_map_error(ctx);
+}
+
+ALTDSS_ODDIE_DLL double ctx_Reclosers_Get_GndSlowPickup(const void* ctx)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Get_GndSlowPickup");
+        return 0.0;
+    }
+    ODDIE_CHECK_FUNC_FLOAT64(ReclosersF)
+    double res;
+    res = ((OddieContext*) ctx)->ReclosersF(10, 0);
+    oddie_map_error(ctx);
+    return res;
+}
+
+ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_GndSlowPickup(const void* ctx, double Value)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Set_GndSlowPickup");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(ReclosersF)
+    ((OddieContext*) ctx)->ReclosersF(11, Value);
+    oddie_map_error(ctx);
+}
+
+ALTDSS_ODDIE_DLL double ctx_Reclosers_Get_GndFastPickup(const void* ctx)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Get_GndFastPickup");
+        return 0.0;
+    }
+    ODDIE_CHECK_FUNC_FLOAT64(ReclosersF)
+    double res;
+    res = ((OddieContext*) ctx)->ReclosersF(4, 0);
+    oddie_map_error(ctx);
+    return res;
+}
+
+ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_GndFastPickup(const void* ctx, double Value)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Set_GndFastPickup");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(ReclosersF)
+    ((OddieContext*) ctx)->ReclosersF(5, Value);
+    oddie_map_error(ctx);
+}
+
+ALTDSS_ODDIE_DLL double ctx_Reclosers_Get_PhFastPickup(const void* ctx)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Get_PhFastPickup");
+        return 0.0;
+    }
+    ODDIE_CHECK_FUNC_FLOAT64(ReclosersF)
+    double res;
+    res = ((OddieContext*) ctx)->ReclosersF(0, 0);
+    oddie_map_error(ctx);
+    return res;
+}
+
+ALTDSS_ODDIE_DLL void ctx_Reclosers_Set_PhFastPickup(const void* ctx, double Value)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    if (oddie_ctx->apiLevel < 20260130)
+    {
+        oddie_error_not_available((OddieContext*) ctx, "Reclosers_Set_PhFastPickup");
+        return;
+    }
+    ODDIE_CHECK_FUNC_VOID(ReclosersF)
+    ((OddieContext*) ctx)->ReclosersF(1, Value);
+    oddie_map_error(ctx);
 }

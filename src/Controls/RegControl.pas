@@ -311,7 +311,7 @@ begin
     PropertyType[ord(TProp.transformer)] := TPropertyType.DSSObjectReferenceProperty;
     PropertyOffset[ord(TProp.transformer)] := PtrInt(@obj.controlledElement);
     PropertyOffset2[ord(TProp.transformer)] := PtrInt(Transf_Or_AutoTrans_ProxyClass);
-    PropertyWriteFunction[ord(TProp.transformer)] := @SetControlledElement;
+    PropertyWriteFunction[ord(TProp.transformer)] := @SetObjControlledElement;
     PropertyFlags[ord(TProp.transformer)] := [TPropertyFlag.WriteByFunction, TPropertyFlag.CheckForVar, TPropertyFlag.Required];
 
     // double property, as Pascal property
@@ -344,13 +344,14 @@ begin
     // integer properties
     PropertyType[ord(TProp.winding)] := TPropertyType.IntegerProperty;
     PropertyOffset[ord(TProp.winding)] := PtrInt(@obj.ElementTerminal);
+    PropertyFlags[ord(TProp.winding)] := [TPropertyFlag.NonNegative, TPropertyFlag.NonZero];
 
     PropertyType[ord(TProp.maxtapchange)] := TPropertyType.IntegerProperty;
     PropertyOffset[ord(TProp.maxtapchange)] := PtrInt(@obj.TapLimitPerChange);
 
     PropertyType[ord(TProp.tapwinding)] := TPropertyType.IntegerProperty;
     PropertyOffset[ord(TProp.tapwinding)] := PtrInt(@obj.TapWinding);
-    PropertyFlags[ord(TProp.tapwinding)] := [TPropertyFlag.DynamicDefault];
+    PropertyFlags[ord(TProp.tapwinding)] := [TPropertyFlag.DynamicDefault, TPropertyFlag.NonNegative, TPropertyFlag.NonZero];
 
     // string properties
     PropertyType[ord(TProp.bus)] := TPropertyType.StringProperty;
@@ -370,7 +371,7 @@ begin
     PropertyOffset[ord(TProp.X)] := PtrInt(@obj.X);
 
     PropertyOffset[ord(TProp.delay)] := PtrInt(@obj.TimeDelay);
-    PropertyFlags[ord(TProp.delay)] := [TPropertyFlag.Units_s];
+    PropertyFlags[ord(TProp.delay)] := [TPropertyFlag.Units_s, TPropertyFlag.NonNegative];
 
     PropertyOffset[ord(TProp.revvreg)] := PtrInt(@obj.revVreg);
     PropertyOffset[ord(TProp.revband)] := PtrInt(@obj.revBandwidth);
@@ -378,7 +379,7 @@ begin
     PropertyOffset[ord(TProp.revX)] := PtrInt(@obj.revX);
 
     PropertyOffset[ord(TProp.tapdelay)] := PtrInt(@obj.TapDelay);
-    PropertyFlags[ord(TProp.tapdelay)] := [TPropertyFlag.Units_s];
+    PropertyFlags[ord(TProp.tapdelay)] := [TPropertyFlag.Units_s, TPropertyFlag.NonNegative];
 
     PropertyOffset[ord(TProp.RemotePTRatio)] := PtrInt(@obj.RemotePTRatio);
     PropertyFlags[ord(TProp.RemotePTRatio)] := [TPropertyFlag.DynamicDefault];
@@ -395,7 +396,7 @@ begin
     PropertyScale[ord(TProp.FwdThreshold)] := 1000;
 
     PropertyOffset[ord(TProp.revDelay)] := PtrInt(@obj.RevDelay);
-    PropertyFlags[ord(TProp.revdelay)] := [TPropertyFlag.Units_s];
+    PropertyFlags[ord(TProp.revdelay)] := [TPropertyFlag.Units_s, TPropertyFlag.NonNegative];
 
     PropertyOffset[ord(TProp.Vlimit)] := PtrInt(@obj.Vlimit);
     PropertyFlags[ord(TProp.Vlimit)] := [TPropertyFlag.Units_V];

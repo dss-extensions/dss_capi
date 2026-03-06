@@ -83,6 +83,8 @@ begin
     if TPropertyFlag.TrapZero in flags then Result.Add('TrapZero');
     if TPropertyFlag.ReplaceZero in flags then Result.Add('ReplaceZero');
     if TPropertyFlag.AllowBroadcast in flags then Result.Add('AllowBroadcast');
+    if TPropertyFlag.AllowBroadcastDSS in flags then Result.Add('AllowBroadcastDSS');
+    if TPropertyFlag.SyncState in flags then Result.Add('SyncState');
 end;
 
 function prepareEnum(e: TDSSEnum; enumIds: TClassNamesHashListType): TJSONObject;
@@ -1266,7 +1268,8 @@ begin
                 'trapZero', PropertyTrapZero[i],
                 'type', stype,
                 'params', TJSONArray.Create([PropertyOffset[i], param2, PropertyOffset3[i]]),
-                'flags', flagsToArray(PropertyFlags[i])
+                'flags', flagsToArray(PropertyFlags[i]),
+                'readOnlyFunc', PtrUint(@ObjectReadOnlyFunc)
             ]);
             if DSSPropertyHelp <> NIL then
                 prop.Add('description', GetPropertyHelp(i));
@@ -1312,8 +1315,12 @@ var
     // i: Integer;
     cls: TDSSClass;
     orgArrayDims: Boolean;
+    schemaSuffix: String = '';
 begin
     if DSS = NIL then DSS := DSSPrime;
+    if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.FutureFeatures)) <> 0 then
+        schemaSuffix := '-future';
+
     DSS.DSSExecutive.ParseCommand('clear');
     DSS.DSSExecutive.ParseCommand('new circuit.defaults');
     orgArrayDims := DSS_EXTENSIONS_ARRAY_DIMS;
@@ -1556,7 +1563,7 @@ begin
 
     schema := TJSONObject.Create([
         '$schema', 'https://json-schema.org/draft/2020-12/schema',
-        '$id', ALTDSS_SCHEMA_ID,
+        '$id', ALTDSS_SCHEMA_ID + schemaSuffix,
         // 'version', DSS_CAPI_VERSION,
         // 'commit', DSS_CAPI_REV,
         '$defs', globalDefs,

@@ -301,7 +301,7 @@ STDMETHODIMP CStorages::get_LimitCurrent(double* Value)
 
 STDMETHODIMP CStorages::put_LimitCurrent(double Value)
 {
-    dss_capi.Storages_Set_LimitCurrent(dss_capi_ctx, Value);
+    dss_capi.Storages_Set_LimitCurrent(dss_capi_ctx, Value != 0);
     return AltDSS_COM_CheckError();
 }
 

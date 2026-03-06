@@ -110,10 +110,27 @@ STDMETHODIMP CCircuit::get_Buses(VARIANT Index, IBus** Value)
     int32_t i;
     switch (Index.vt)
     {
+        case VT_I1:
+        {
+            i = static_cast<int32_t>(Index.cVal);
+            dss_capi.Circuit_SetActiveBusi(dss_capi_ctx, i);
+            break;
+        }
         case VT_I2:
+        {
+            i = static_cast<int32_t>(Index.iVal);
+            dss_capi.Circuit_SetActiveBusi(dss_capi_ctx, i);
+            break;
+        }
         case VT_I4:
         {
-            i = static_cast<int32_t>((Index.vt == VT_I4) ? Index.lVal : Index.iVal);
+            i = static_cast<int32_t>(Index.lVal);
+            dss_capi.Circuit_SetActiveBusi(dss_capi_ctx, i);
+            break;
+        }
+        case VT_I8:
+        {
+            i = static_cast<int32_t>(Index.llVal);
             dss_capi.Circuit_SetActiveBusi(dss_capi_ctx, i);
             break;
         }
@@ -140,10 +157,27 @@ STDMETHODIMP CCircuit::get_CktElements(VARIANT idx, ICktElement** Value)
     int32_t i;
     switch (idx.vt)
     {
+        case VT_I1:
+        {
+            i = static_cast<int32_t>(idx.cVal);
+            dss_capi.Circuit_SetCktElementIndex(dss_capi_ctx, i);
+            break;
+        }
         case VT_I2:
+        {
+            i = static_cast<int32_t>(idx.iVal);
+            dss_capi.Circuit_SetCktElementIndex(dss_capi_ctx, i);
+            break;
+        }
         case VT_I4:
         {
-            i = static_cast<int32_t>((idx.vt == VT_I4) ? idx.lVal : idx.iVal);
+            i = static_cast<int32_t>(idx.lVal);
+            dss_capi.Circuit_SetCktElementIndex(dss_capi_ctx, i);
+            break;
+        }
+        case VT_I8:
+        {
+            i = static_cast<int32_t>(idx.llVal);
             dss_capi.Circuit_SetCktElementIndex(dss_capi_ctx, i);
             break;
         }

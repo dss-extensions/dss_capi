@@ -1957,7 +1957,7 @@ var
 begin
     for pControlElem in ActiveCircuit.DSSControls do
     begin
-        if OldLine = pControlElem.MonitoredElement() then // TODO: check if this works (and needs to work) with Fuse
+        if OldLine = pControlElem.MonitoredElement then // TODO: check if this works (and needs to work) with Fuse
             pControlElem.ParsePropertyValue(pControlElem.ParentClass.CommandList.GetCommand('element'), NewLine.FullName(), []);
     end;
 end;

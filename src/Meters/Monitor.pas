@@ -317,9 +317,11 @@ begin
     PropertyOffset[ord(TProp.Ppolar)] := PtrInt(@obj.Ppolar);
 
     // integer properties
-    PropertyType[ord(TProp.terminal)] := TPropertyType.IntegerProperty;
+    PropertyType[ord(TProp.Terminal)] := TPropertyType.IntegerProperty;
+    PropertyOffset[ord(TProp.Terminal)] := PtrInt(@obj.MeteredTerminal);
+    PropertyFlags[ord(TProp.Terminal)] := [TPropertyFlag.NonNegative, TPropertyFlag.NonZero];
+
     PropertyType[ord(TProp.mode)] := TPropertyType.IntegerProperty;
-    PropertyOffset[ord(TProp.terminal)] := PtrInt(@obj.MeteredTerminal);
     PropertyOffset[ord(TProp.mode)] := PtrInt(@obj.Mode);
 
     // object reference

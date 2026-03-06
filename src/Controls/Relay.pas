@@ -155,6 +155,22 @@ type
         DOC_P1Blocking
     );
 {$SCOPEDENUMS OFF}
+{$PUSH}
+{$SCOPEDENUMS ON}
+{$Z4} // keep enums as int32 values
+    TRelayType = (
+        Current = 0,  // Default
+        Voltage = 1,
+        RevPower = 3,
+        NegCurrent = 4,
+        NegVoltage = 5,
+        Generic = 6, // Use this for frequency, etc.  Generic over/under relay
+        Distance = 7,
+        TD21 = 8,
+        DOC = 9
+    );
+{$SCOPEDENUMS OFF}
+{$POP}
 
     TRelay = class(TControlClass)
     PROTECTED
@@ -168,7 +184,7 @@ type
 
     TRelayObj = class(TControlElem)
     PRIVATE
-        ControlType: Integer;
+        ControlType: TRelayType;
 
         // OverCurrent Relay
         PhaseCurve,
@@ -318,16 +334,6 @@ type
 const
     NumPropsThisClass = Ord(High(TProp));
 
-    CURRENT = 0;  // Default
-    VOLTAGE = 1;
-    REVPOWER = 3;
-    NEGCURRENT = 4;
-    NEGVOLTAGE = 5;
-    GENERIC = 6; // Use this for frequency, etc.  Generic over/under relay
-    DISTANCE = 7;
-    TD21 = 8;
-    DOC = 9;
-
     MIN_DISTANCE_REACTANCE = -1.0e-8; // allow near-bolted faults to be detected
 var
     PropInfo: Pointer = NIL;
@@ -428,15 +434,15 @@ begin
     PropertyOffset2[ord(TProp.DOC_PhaseCurveInner)] := PtrInt(TCC_CurveClass);
 
     PropertyType[ord(TProp.MonitoredObj)] := TPropertyType.DSSObjectReferenceProperty;
-    PropertyOffset[ord(TProp.MonitoredObj)] := PtrInt(@obj.FMonitoredElement);
+    PropertyOffset[ord(TProp.MonitoredObj)] := PtrInt(@obj.MonitoredElement);
     PropertyOffset2[ord(TProp.MonitoredObj)] := 0;
-    PropertyWriteFunction[ord(TProp.MonitoredObj)] := @SetMonitoredElement;
+    PropertyWriteFunction[ord(TProp.MonitoredObj)] := @SetObjMonitoredElement;
     PropertyFlags[ord(TProp.MonitoredObj)] := [TPropertyFlag.WriteByFunction, TPropertyFlag.Required];//[TPropertyFlag.CheckForVar]; // not required for general cktelements
 
     PropertyType[ord(TProp.SwitchedObj)] := TPropertyType.DSSObjectReferenceProperty;
     PropertyOffset[ord(TProp.SwitchedObj)] := PtrInt(@obj.controlledElement);
     PropertyOffset2[ord(TProp.SwitchedObj)] := 0;
-    PropertyWriteFunction[ord(TProp.SwitchedObj)] := @SetControlledElement;
+    PropertyWriteFunction[ord(TProp.SwitchedObj)] := @SetObjControlledElement;
     PropertyFlags[ord(TProp.SwitchedObj)] := [TPropertyFlag.WriteByFunction];
 
     // boolean properties
@@ -473,16 +479,18 @@ begin
     PropertyFlags[ord(TProp.GroundInst)] := [TPropertyFlag.Units_A];
 
     PropertyOffset[ord(TProp.Reset)] := PtrInt(@obj.ResetTime);
-    PropertyFlags[ord(TProp.Reset)] := [TPropertyFlag.Units_s];
+    PropertyFlags[ord(TProp.Reset)] := [TPropertyFlag.Units_s, TPropertyFlag.NonNegative];
 
     PropertyOffset[ord(TProp.kvbase)] := PtrInt(@obj.kVBase);
-    PropertyOffset[ord(TProp.Breakertime)] := PtrInt(@obj.Breaker_time);
     PropertyOffset[ord(TProp.__46pctPickup)] := PtrInt(@obj.PctPickup46);
     PropertyOffset[ord(TProp.__46isqt)] := PtrInt(@obj.Isqt46);
     PropertyOffset[ord(TProp.__46BaseAmps)] := PtrInt(@obj.BaseAmps46);
 
+    PropertyOffset[ord(TProp.Breakertime)] := PtrInt(@obj.Breaker_time);
+    PropertyFlags[ord(TProp.Breakertime)] := [TPropertyFlag.Units_s, TPropertyFlag.NonNegative];
+
     PropertyOffset[ord(TProp.Delay)] := PtrInt(@obj.Delay_Time);
-    PropertyFlags[ord(TProp.Delay)] := [TPropertyFlag.DynamicDefault];
+    PropertyFlags[ord(TProp.Delay)] := [TPropertyFlag.DynamicDefault, TPropertyFlag.Units_s, TPropertyFlag.NonNegative];
 
     PropertyOffset[ord(TProp.__47pctPickup)] := PtrInt(@obj.PctPickup47);
     PropertyOffset[ord(TProp.overtrip)] := PtrInt(@obj.Overtrip);
@@ -524,7 +532,7 @@ begin
     case Idx of
         // Default the controlled element to the monitored element
         ord(TProp.MonitoredObj):
-            SetControlledElement(MonitoredElement());
+            SetControlledElement(MonitoredElement);
         ord(TProp.MonitoredTerm):
             ElementTerminal := MonitoredElementTerminal;
         // ord(TProp.RecloseIntervals): -- changed in r3326, zero allowed
@@ -536,28 +544,29 @@ begin
         begin // Set Default Reclose Intervals
             // Set Definite Time Defaults
             case ControlType of
-                CURRENT:
+                TRelayType.Current:
                     Delay_Time := 0.0;
-                VOLTAGE:
+                TRelayType.Voltage:
                     Delay_Time := 0.0;
-                REVPOWER:
+                TRelayType.RevPower:
                     Delay_Time := 0.1;
-                NEGCURRENT, NEGVOLTAGE:
+                TRelayType.NegCurrent, 
+                TRelayType.NegVoltage:
                     Delay_Time := 0.1;
-                GENERIC:
+                TRelayType.Generic:
                     Delay_Time := 0.1;
-                DISTANCE:
+                TRelayType.Distance:
                     Delay_Time := 0.1;
-                TD21:
+                TRelayType.TD21:
                     Delay_Time := 0.1;
-                DOC:
+                TRelayType.DOC:
                     Delay_Time := 0.0;
             else
                 Delay_Time := 0.0;
             end;
 
             case ControlType of
-                CURRENT:
+                TRelayType.Current:
                 begin
                     RecloseIntervals[1] := 0.5;
                     RecloseIntervals[2] := 2.0;
@@ -566,14 +575,14 @@ begin
                     SetAsNextSeq(Ord(TProp.Shots));
                     SetAsNextSeq(Ord(TProp.RecloseIntervals));
                 end;
-                VOLTAGE:
+                TRelayType.Voltage:
                 begin
                     RecloseIntervals[3] := 5.0;
                     NumReclose := 1;
                     SetAsNextSeq(Ord(TProp.Shots));
                     SetAsNextSeq(Ord(TProp.RecloseIntervals));
                 end;
-                DOC:
+                TRelayType.DOC:
                 begin
                     NumReclose := 0;
                     SetAsNextSeq(Ord(TProp.Shots));
@@ -607,7 +616,7 @@ begin
     ElementTerminal := Other.ElementTerminal;
     SetControlledElement(Other.controlledElement);  // Pointer to target circuit element
 
-    SetMonitoredElement(Other.MonitoredElement());  // Pointer to target circuit element
+    SetMonitoredElement(Other.MonitoredElement);  // Pointer to target circuit element
     MonitoredElementTerminal := Other.MonitoredElementTerminal;  // Pointer to target circuit element
 
     PhaseCurve := Other.PhaseCurve;
@@ -696,6 +705,7 @@ begin
 
     RelayTarget := '';
 
+    ControlType := TRelayType.Current;
     PhaseCurve := NIL;
     GroundCurve := NIL;
     OVCurve := NIL;
@@ -802,10 +812,10 @@ begin
             Format('RecalcElementData NumReclose=%d', [NumReclose])
         );
 
-    if MonitoredElement() <> NIL then
+    if MonitoredElement <> NIL then
     begin
-        FNphases := MonitoredElement().NPhases;       // Force number of phases to be same
-        if MonitoredElementTerminal > MonitoredElement().NTerms() then
+        FNphases := MonitoredElement.NPhases;       // Force number of phases to be same
+        if MonitoredElementTerminal > MonitoredElement.NTerms() then
         begin
             DoErrorMsg(Format(_('Relay: "%s"'), [Name]),
                 Format(_('Terminal no. "%d" does not exist.'), [MonitoredElementTerminal]),
@@ -814,24 +824,24 @@ begin
         else
         begin
             // Sets name of i-th terminal's connected bus in Relay's buslist
-            Setbus(1, MonitoredElement().GetBus(MonitoredElementTerminal));
+            Setbus(1, MonitoredElement.GetBus(MonitoredElementTerminal));
 
             // Allocate a buffer big enough to hold everything from the monitored element
-            ReAllocMem(cBuffer, SizeOf(cbuffer[1]) * MonitoredElement().Yorder);
+            ReAllocMem(cBuffer, SizeOf(cbuffer[1]) * MonitoredElement.Yorder);
 
-            if (ControlType = Distance) or (ControlType = TD21) or (ControlType = DOC) then
-                ReAllocMem(cvBuffer, SizeOf(cvBuffer[1]) * MonitoredElement().Yorder);
+            if (ControlType = TRelayType.Distance) or (ControlType = TRelayType.TD21) or (ControlType = TRelayType.DOC) then
+                ReAllocMem(cvBuffer, SizeOf(cvBuffer[1]) * MonitoredElement.Yorder);
 
-            CondOffset := (MonitoredElementTerminal - 1) * MonitoredElement().NConds(); // for speedy sampling
+            CondOffset := (MonitoredElementTerminal - 1) * MonitoredElement.NConds(); // for speedy sampling
 
             case ControlType of
-                Generic:
+                TRelayType.Generic:
                 begin
-                    if (MonitoredElement().DSSObjType and BASECLASSMASK) <> PC_ELEMENT then
+                    if (MonitoredElement.DSSObjType and BASECLASSMASK) <> PC_ELEMENT then
                         DoSimpleMsg('Relay %s: Monitored element for Generic relay is not a PC Element.', [Name], 385)
                     else
                     begin
-                        MonitorVarIndex := (MonitoredElement() as TPCelement).LookupVariable(MonitorVariable);
+                        MonitorVarIndex := (MonitoredElement as TPCelement).LookupVariable(MonitorVariable);
                         if MonitorVarIndex < 1 then    // oops
                         begin
                             DoSimpleMsg('Relay "%s": Monitor variable "%s" does not exist.', [Name, MonitorVariable], 386);
@@ -901,7 +911,7 @@ begin
 
     PickupVolts47 := vbase * PctPickup47 * 0.01;
 
-    if (ControlType = DISTANCE) or (ControlType = TD21) then
+    if (ControlType = TRelayType.Distance) or (ControlType = TRelayType.TD21) then
     begin
         Dist_Z1 := pclx(Z1Mag, Z1Ang / RadiansToDegrees);
         Dist_Z0 := pclx(Z0Mag, Z0Ang / RadiansToDegrees);
@@ -911,19 +921,19 @@ end;
 
 procedure TRelayObj.MakePosSequence();
 begin
-    if MonitoredElement() <> NIL then
+    if MonitoredElement <> NIL then
     begin
-        FNphases := MonitoredElement().NPhases;
+        FNphases := MonitoredElement.NPhases;
         SetNConds(FNphases);
-        Setbus(1, MonitoredElement().GetBus(ElementTerminal));
+        Setbus(1, MonitoredElement.GetBus(ElementTerminal));
 
         // Allocate a buffer big enough to hold everything from the monitored element
-        ReAllocMem(cBuffer, SizeOf(cbuffer[1]) * MonitoredElement().Yorder);
+        ReAllocMem(cBuffer, SizeOf(cbuffer[1]) * MonitoredElement.Yorder);
 
-        if (ControlType = Distance) or (ControlType = TD21) or (ControlType = DOC) then
-            ReAllocMem(cvBuffer, SizeOf(cvBuffer[1]) * MonitoredElement().Yorder);
+        if (ControlType = TRelayType.Distance) or (ControlType = TRelayType.TD21) or (ControlType = TRelayType.DOC) then
+            ReAllocMem(cvBuffer, SizeOf(cvBuffer[1]) * MonitoredElement.Yorder);
 
-        CondOffset := (ElementTerminal - 1) * MonitoredElement().NConds(); // for speedy sampling
+        CondOffset := (ElementTerminal - 1) * MonitoredElement.NConds(); // for speedy sampling
     end;
     case FNPhases of
         1:
@@ -974,7 +984,7 @@ begin
 
                     ArmedForOpen := FALSE;
 
-                    if ControlType = td21 then
+                    if ControlType = TRelayType.TD21 then
                         td21_quiet := td21_pt + 1;
                 end;
 
@@ -989,7 +999,7 @@ begin
 
                     ArmedForClose := FALSE;
 
-                    if ControlType = td21 then
+                    if ControlType = TRelayType.TD21 then
                         td21_quiet := td21_pt div 2;
                 end;
 
@@ -1001,7 +1011,7 @@ begin
 
                 Reset();
 
-                if ControlType = td21 then
+                if ControlType = TRelayType.TD21 then
                     td21_quiet := td21_pt div 2
             end;
 
@@ -1018,23 +1028,23 @@ begin
         FPresentState := CTRL_OPEN;
 
     case ControlType of
-        CURRENT:
+        TRelayType.Current:
             OverCurrentLogic; // Current
-        VOLTAGE:
+        TRelayType.Voltage:
             VoltageLogic; // Reclosing Voltage Relay - definite time
-        REVPOWER:
+        TRelayType.RevPower:
             RevPowerLogic; // one shot to lockout
-        NEGCURRENT:
+        TRelayType.NegCurrent:
             NegSeq46Logic; // one shot to lockout
-        NEGVOLTAGE:
+        TRelayType.NegVoltage:
             NegSeq47Logic; // one shot to lockout
-        GENERIC:
+        TRelayType.Generic:
             GenericLogic; // one shot to lockout
-        DISTANCE:
+        TRelayType.Distance:
             DistanceLogic;
-        TD21:
+        TRelayType.TD21:
             TD21Logic;
-        DOC:
+        TRelayType.DOC:
             DirectionalOvercurrentLogic;
     end;
 end;
@@ -1121,14 +1131,14 @@ procedure TRelayObj.GenericLogic();
 var
     VarValue: Double;
 begin
-    VarValue := TPCElement(MonitoredElement()).GetVariable(MonitorVarIndex);
+    VarValue := TPCElement(MonitoredElement).GetVariable(MonitorVarIndex);
 
     // Check for Trip
     if (VarValue > OverTrip) or (VarValue < UnderTrip) then
     begin
         if not ArmedForOpen then  // push the trip operation and arm to trip
         begin
-            RelayTarget := TPCElement(MonitoredElement()).VariableName(MonitorVarIndex);
+            RelayTarget := TPCElement(MonitoredElement).VariableName(MonitorVarIndex);
             LastEventHandle := ActiveCircuit.ControlQueue.Push(Delay_Time + Breaker_time, CTRL_OPEN, 0, Self);
             OperationCount := NumReclose + 1;  // force a lockout
             ArmedForOpen := TRUE;
@@ -1152,9 +1162,8 @@ var
     iOffset: Integer;
     I012: array[1..3] of Complex;
 begin
-    MonitoredElement().SetActiveTerminalIdx(MonitoredElementTerminal);
-    MonitoredElement().GetCurrents(cBuffer);
-    iOffset := (MonitoredElementTerminal - 1) * MonitoredElement().NConds();  // offset for active terminal
+    MonitoredElement.GetCurrents(cBuffer);
+    iOffset := (MonitoredElementTerminal - 1) * MonitoredElement.NConds();  // offset for active terminal
     Phase2SymComp(pComplexArray(@cBuffer[iOffset + 1]), pComplexArray(@I012));
     NegSeqCurrentMag := Cabs(I012[3]);
     if NegSeqCurrentMag >= PickupAmps46 then
@@ -1201,13 +1210,13 @@ begin
     PhaseTime := -1.0;  // No trip
 
     // Check largest Current of all phases of monitored element
-    MonitoredElement().GetCurrents(cBuffer);
+    MonitoredElement.GetCurrents(cBuffer);
 
     // Check Ground Trip, if any
     if ((GroundCurve <> NIL) or (Delay_Time > 0.0)) and (GroundTrip > 0.0) then
     begin
         Csum := 0;
-        for i := (1 + CondOffset) to (MonitoredElement().NPhases + CondOffset) do
+        for i := (1 + CondOffset) to (MonitoredElement.NPhases + CondOffset) do
         begin
             Csum += cBuffer[i];
         end;
@@ -1244,7 +1253,7 @@ begin
 
     if ((PhaseCurve <> NIL) or (Delay_Time > 0.0)) and (PhaseTrip > 0.0) then
     begin
-        for i := (1 + CondOffset) to (MonitoredElement().NPhases + CondOffset) do
+        for i := (1 + CondOffset) to (MonitoredElement.NPhases + CondOffset) do
         begin
             Cmag := Cabs(cBuffer[i]);
             if (PhaseInst > 0.0) and (Cmag >= PhaseInst) and (OperationCount = 1) then
@@ -1333,22 +1342,22 @@ begin
 
     PickedUp := False;
     min_distance := 1.0e30;
-    MonitoredElement().GetCurrents(cBuffer);
+    MonitoredElement.GetCurrents(cBuffer);
 
     if Dist_Reverse then
-        for i := 1 to MonitoredElement().NPhases do
+        for i := 1 to MonitoredElement.NPhases do
             cBuffer[i + CondOffset] := -cBuffer[i + CondOffset];
 
     Ires := 0;
-    for i := 1 to MonitoredElement().Nphases do
+    for i := 1 to MonitoredElement.Nphases do
         Ires += cBuffer[i + CondOffset];
 
     kIres := Dist_K0 * Ires;
-    MonitoredElement().GetTermVoltages(MonitoredElementTerminal, cvBuffer);
+    MonitoredElement.GetTermVoltages(MonitoredElementTerminal, cvBuffer);
 
-    for i := 1 to MonitoredElement().NPhases do
+    for i := 1 to MonitoredElement.NPhases do
     begin
-        for j := i to MonitoredElement().NPhases do
+        for j := i to MonitoredElement.NPhases do
         begin
             if (i = j) then
             begin
@@ -1485,14 +1494,14 @@ begin
         Exit;
 
     FaultDetected := False;
-    MonitoredElement().GetCurrents(cBuffer);
+    MonitoredElement.GetCurrents(cBuffer);
 
     if Dist_Reverse then
-        for i := 1 to MonitoredElement().NPhases do
+        for i := 1 to MonitoredElement.NPhases do
             cBuffer[i+CondOffset] := -cBuffer[i+CondOffset];
 
     i2fault := PhaseTrip * PhaseTrip;
-    for i := 1 to MonitoredElement().Nphases do
+    for i := 1 to MonitoredElement.Nphases do
     begin
         i2 := cabs2 (cBuffer[i+CondOffset]);
         if i2 > i2fault then
@@ -1505,7 +1514,7 @@ begin
             [BoolToStr(FaultDetected)]
         ));
 
-    MonitoredElement().GetTermVoltages(MonitoredElementTerminal, cvBuffer);
+    MonitoredElement.GetTermVoltages(MonitoredElementTerminal, cvBuffer);
     if td21_i < 1 then
     begin
         if DebugTrace then
@@ -1514,11 +1523,11 @@ begin
         for i := 1 to td21_pt do
         begin
             ib := (i - 1) * td21_stride;
-            for j := 1 to MonitoredElement().Nphases do
+            for j := 1 to MonitoredElement.Nphases do
             begin
                 iv := ib + j;
                 td21_h[iv] := cvBuffer[j];
-                ii := ib + MonitoredElement().Nphases + j;
+                ii := ib + MonitoredElement.Nphases + j;
                 td21_h[ii] := cBuffer[j+CondOffset];
             end;
         end;
@@ -1529,12 +1538,12 @@ begin
 
     // calculate the differential currents and voltages
     ib := (td21_next - 1) * td21_stride;
-    for j := 1 to MonitoredElement().Nphases do
+    for j := 1 to MonitoredElement.Nphases do
     begin
         iv := ib + j;
         td21_Uref[j] := td21_h[iv];
         td21_dV[j] := cvBuffer[j] - td21_h[iv];
-        ii := ib + MonitoredElement().Nphases + j;
+        ii := ib + MonitoredElement.Nphases + j;
         td21_dI[j] := cBuffer[j+CondOffset] - td21_h[ii];
     end;
 
@@ -1542,11 +1551,11 @@ begin
     if ActiveCircuit.Solution.DynaVars.IterationFlag < 1 then
     begin
         ib := (td21_i - 1) * td21_stride;
-        for j := 1 to MonitoredElement().Nphases do
+        for j := 1 to MonitoredElement.Nphases do
         begin
             iv := ib + j;
             td21_h[iv] := cvBuffer[j];
-            ii := ib + MonitoredElement().Nphases + j;
+            ii := ib + MonitoredElement.Nphases + j;
             td21_h[ii] := cBuffer[j+CondOffset];
         end;
         td21_i := td21_next;
@@ -1560,13 +1569,13 @@ begin
         PickedUp := False;
         min_distance := 1.0e30;
         Ires := 0;
-        for i := 1 to MonitoredElement().Nphases do
+        for i := 1 to MonitoredElement.Nphases do
             Ires += td21_dI[i];
 
         kIres := Dist_K0 * Ires;
-        for i := 1 to MonitoredElement().NPhases do
+        for i := 1 to MonitoredElement.NPhases do
         begin
-            for j := i to MonitoredElement().NPhases do
+            for j := i to MonitoredElement.NPhases do
             begin
                 if (i = j) then
                 begin
@@ -1704,19 +1713,19 @@ var
     Vph, V012: Complex3;
     Iph, I012: Complex3;
 begin
-    if MonitoredElement().NPhases < 3 then
+    if MonitoredElement.NPhases < 3 then
     begin
         // just take the total power (works also for 1ph elements with 2 conductors)
-        Result := MonitoredElement().Power(MonitoredElementTerminal);
+        Result := MonitoredElement.Power(MonitoredElementTerminal);
         Exit;
     end;
 
-    MonitoredElement().GetCurrents(cBuffer);
-    MonitoredElement().GetTermVoltages(MonitoredElementTerminal, cvBuffer);
+    MonitoredElement.GetCurrents(cBuffer);
+    MonitoredElement.GetTermVoltages(MonitoredElementTerminal, cvBuffer);
 
     for i := 1 to 3 do
     begin
-        k := (MonitoredElementTerminal - 1) * MonitoredElement().NConds() + i;
+        k := (MonitoredElementTerminal - 1) * MonitoredElement.NConds() + i;
         Iph[i] := cBuffer[k];
         Vph[i] := cvBuffer[i];
     end;
@@ -1769,14 +1778,14 @@ begin
 
     TripTime := -1.0;
 
-    MonitoredElement().GetCurrents(cBuffer);
-    MonitoredElement().GetTermVoltages(MonitoredElementTerminal, cvBuffer);
+    MonitoredElement.GetCurrents(cBuffer);
+    MonitoredElement.GetTermVoltages(MonitoredElementTerminal, cvBuffer);
 
     // Shift angle to cBuffer to be relative to cvBuffer
-    for i := (1 + CondOffset) to (MonitoredElement().NPhases + CondOffset) do
+    for i := (1 + CondOffset) to (MonitoredElement.NPhases + CondOffset) do
         cBuffer[i] := PDEGtoCompLeX(Cabs(cBuffer[i]), CDANG(cBuffer[i]) - CDANG(cvBuffer[i - CondOffset]));
 
-    for i := (1 + CondOffset) to (MonitoredElement().NPhases + CondOffset) do
+    for i := (1 + CondOffset) to (MonitoredElement.NPhases + CondOffset) do
     begin
         TimeTest := -1.0;
         Cmag := Cabs(cBuffer[i]);
@@ -2167,8 +2176,7 @@ procedure TRelayObj.RevPowerLogic();
 var
     S: Complex;
 begin
-    // MonitoredElement().SetActiveTerminalIdx(MonitoredElementTerminal);
-    S := MonitoredElement().Power(MonitoredElementTerminal);
+    S := MonitoredElement.Power(MonitoredElementTerminal);
     if S.re < 0.0 then
     begin
         if Abs(S.Re) > PhaseInst * 1000.0 then
@@ -2204,11 +2212,11 @@ begin
         Exit;
 
     //**** Fix so that fastest trip time applies ****
-    MonitoredElement().GetTermVoltages(MonitoredElementTerminal, cBuffer);
+    MonitoredElement.GetTermVoltages(MonitoredElementTerminal, cBuffer);
 
     Vmin := 1.0E50;
     Vmax := 0.0;
-    for i := 1 to MonitoredElement().NPhases do
+    for i := 1 to MonitoredElement.NPhases do
     begin
         Vmag := Cabs(cBuffer[i]);
         if Vmag > Vmax then
@@ -2320,7 +2328,7 @@ var
     NegSeqVoltageMag: Double;
     V012: array[1..3] of Complex;
 begin
-    MonitoredElement().GetTermVoltages(MonitoredElementTerminal, cBuffer);
+    MonitoredElement.GetTermVoltages(MonitoredElementTerminal, cBuffer);
     Phase2SymComp(cBuffer, pComplexArray(@V012)); // Phase to symmetrical components
     NegSeqVoltageMag := Cabs(V012[3]);
     if NegSeqVoltageMag >= PickupVolts47 then

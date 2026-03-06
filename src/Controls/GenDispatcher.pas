@@ -145,14 +145,15 @@ begin
 
     // object reference
     PropertyType[ord(TProp.Element)] := TPropertyType.DSSObjectReferenceProperty;
-    PropertyOffset[ord(TProp.Element)] := PtrInt(@obj.FMonitoredElement);
+    PropertyOffset[ord(TProp.Element)] := PtrInt(@obj.MonitoredElement);
     PropertyOffset2[ord(TProp.Element)] := 0;
-    PropertyWriteFunction[ord(TProp.Element)] := @SetMonitoredElement;
+    PropertyWriteFunction[ord(TProp.Element)] := @SetObjMonitoredElement;
     PropertyFlags[ord(TProp.Element)] := [TPropertyFlag.WriteByFunction, TPropertyFlag.Required];//[TPropertyFlag.CheckForVar]; // not required for general cktelements
 
     // integer properties
     PropertyType[ord(TProp.Terminal)] := TPropertyType.IntegerProperty;
     PropertyOffset[ord(TProp.Terminal)] := PtrInt(@obj.ElementTerminal);
+    PropertyFlags[ord(TProp.Terminal)] := [TPropertyFlag.NonNegative, TPropertyFlag.NonZero];
 
     // double properties (default type)
     PropertyOffset[ord(TProp.kWLimit)] := PtrInt(@obj.FkWLimit);
@@ -202,7 +203,7 @@ begin
     FNPhases := Other.Fnphases;
     SetNConds(Other.FNConds); // Force Reallocation of terminal stuff
     // SetControlledElement(Other.controlledElement);  // Pointer to target circuit element
-    SetMonitoredElement(Other.MonitoredElement());  // Pointer to target circuit element
+    SetMonitoredElement(Other.MonitoredElement);  // Pointer to target circuit element
     ElementTerminal := Other.ElementTerminal;
 end;
 
@@ -241,9 +242,9 @@ end;
 procedure TGenDispatcherObj.RecalcElementData();
 begin
     // Check for existence of monitored element
-    if MonitoredElement() <> NIL then
+    if MonitoredElement <> NIL then
     begin
-        if ElementTerminal > MonitoredElement().NTerms() then
+        if ElementTerminal > MonitoredElement.NTerms() then
         begin
             DoErrorMsg(Format(_('GenDispatcher: "%s"'), [Name]),
                 Format(_('Terminal no. "%d" does not exist.'), [ElementTerminal]),
@@ -252,7 +253,7 @@ begin
         else
         begin
                // Sets name of i-th terminal's connected bus in GenDispatcher's buslist
-            Setbus(1, MonitoredElement().GetBus(ElementTerminal));
+            Setbus(1, MonitoredElement.GetBus(ElementTerminal));
         end;
     end
     else
@@ -261,11 +262,11 @@ end;
 
 procedure TGenDispatcherObj.MakePosSequence();
 begin
-    if MonitoredElement() <> NIL then
+    if MonitoredElement <> NIL then
     begin
         FNphases := controlledElement.NPhases;
         SetNConds(FNphases);
-        Setbus(1, MonitoredElement().GetBus(ElementTerminal));
+        Setbus(1, MonitoredElement.GetBus(ElementTerminal));
     end;
     inherited;
 end;
@@ -292,8 +293,8 @@ begin
 
     if FListSize > 0 then
     begin
-       //----MonitoredElement().SetActiveTerminalIdx(ElementTerminal);
-        S := MonitoredElement().Power(ElementTerminal);  // Power in active terminal
+       //----MonitoredElement.SetActiveTerminalIdx(ElementTerminal);
+        S := MonitoredElement.Power(ElementTerminal);  // Power in active terminal
 
         PDiff := S.re * 0.001 - FkWLimit;
 

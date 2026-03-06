@@ -158,7 +158,8 @@ uses
     ParserDel,
     Math,
     CAPI_Utils,
-    DynEqPCE;
+    DynEqPCE,
+    ControlElem;
 
 type
     PLongBool = ^LongBool;
@@ -233,6 +234,7 @@ function TDSSClassHelper.ParseObjPropertyValue(obj: Pointer; Index: Integer; con
 var
     doubleVal: Double;
     doubleVals: Array of Double;
+    intVals: ArrayofInteger = NIL;
     doublePtr: PDouble;
     integerPtr, positionPtr: PInteger;
     complexPtr: PComplex;
@@ -301,6 +303,20 @@ begin
     if TPropertyFlag.CustomSetRaw in flags then
     begin
         TDSSObject(obj).CustomSetRaw(Index, Value, setterFlags);
+        Result := True;
+        Exit;
+    end;
+
+    if (TPropertyFlag.ConditionalReadOnly in flags) and (ObjectReadOnlyFunc(obj)) then
+    begin
+        if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.PermissiveProperties)) = 0 then
+        begin
+            DoSimpleMsg(
+                '%s.%s: This DSS property is currently read-only.',
+                [TDSSObject(obj).FullName(), PropertyName[Index]],
+                2024106);
+            Exit;
+        end;
         Result := True;
         Exit;
     end;
@@ -451,20 +467,7 @@ begin
             Result := True;
         end;
         TPropertyType.MappedStringEnumProperty:
-            begin
-            if (TPropertyFlag.ConditionalReadOnly in flags) and (PLongBool(PByte(obj) + PropertyOffset3[Index])^) then
-            begin
-                if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.PermissiveProperties)) = 0 then
-                begin
-                    DoSimpleMsg(
-                        '%s.%s: This DSS property is currently read-only.',
-                        [TDSSObject(obj).FullName(), PropertyName[Index]],
-                        2024106);
-                    Exit;
-                end;
-                Result := True;
-                Exit;
-            end;
+        begin
             SetObjInteger(obj, Index, TDSSEnum(Pointer(PropertyOffset2[Index])).StringToOrdinal(AnsiLowerCase(Value)), @prevInt, setterFlags);
             Result := True;
         end;
@@ -574,18 +577,42 @@ begin
             else
                 maxSize := PropertyOffset3[Index];
 
-            integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^;
+            if not (TPropertyFlag.WriteByFunction in flags) then
+                integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^
+            else
+            begin
+                SetLength(intVals, maxSize);
+                integerPtr := PInteger(intVals);
+            end;
 
             PropParser.SetCmdString(Value);  // Load up Parser
-            for i := 1 to maxSize do
+
+            if (not (TPropertyFlag.AllowBroadcastDSS in flags)) or (PropParser.IsQuotedString) then
+            begin
+                for i := 1 to maxSize do
+                begin
+                    PropParser.NextParam(); // ignore any parameter name  not expecting any
+                    DataStr := PropParser.MakeString();
+
+                    if Length(DataStr) > 0 then
+                        integerPtr^ := TDSSEnum(Pointer(PropertyOffset2[Index])).StringToOrdinal(PropParser.MakeString());
+
+                    Inc(integerPtr);
+                end;
+            end
+            else
             begin
                 PropParser.NextParam(); // ignore any parameter name  not expecting any
-                DataStr := PropParser.MakeString();
-
-                if Length(DataStr) > 0 then
-                    integerPtr^ := TDSSEnum(Pointer(PropertyOffset2[Index])).StringToOrdinal(PropParser.MakeString());
-
-                Inc(integerPtr);
+                intVal := TDSSEnum(Pointer(PropertyOffset2[Index])).StringToOrdinal(PropParser.MakeString());
+                for i := 1 to maxSize do
+                begin
+                    integerPtr^ := intVal;
+                    Inc(integerPtr);
+                end;
+            end;
+            if (TPropertyFlag.WriteByFunction in flags) then
+            begin
+                TWriteIntegersPropertyFunction(PropertyWriteFunction[Index])(obj, PInteger(intVals), Length(intVals), -1);
             end;
             Result := True;
         end;
@@ -637,7 +664,8 @@ begin
             end
             else
             begin
-                //TODO: Error message
+                //TODO: Error message -- needs change in ParseAsSymMatrix first; it already handles some errors there,
+                // but not if we provide too much data.
                 // No changes, just dispose the temporary copy
                 FreeMem(darray);
             end;
@@ -1113,6 +1141,7 @@ var
     ptype: TPropertyType;
     jsonArray: TJSONArray = NIL;
     enumAsInt, allowNone: Boolean;
+    intVals: ArrayOfInteger = NIL;
 begin
     if preferArray and (PropertyArrayAlternative[Index] <> 0) then
     begin
@@ -1511,7 +1540,16 @@ begin
             if intVal <= 0 then
                 Exit;
 
-            integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^;
+            if not (TPropertyFlag.ReadByFunction in PropertyFlags[Index]) then
+                integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^
+            else
+            begin
+                SetLength(intVals, intVal);
+                ValueCount[0] := intVal;
+                ValueCount[1] := intVal;
+                TIntegersPropertyFunction(PropertyReadFunction[Index])(obj, PInteger(intVals), @ValueCount[0], -1);
+                integerPtr := PInteger(intVals);
+            end;
 
             if not enumAsInt then
             begin
@@ -1918,8 +1956,8 @@ var
     arrayVal, arrayVal2: TJSONArray;
     doubleVal: Double;
     scale: Double;
-    ints: ArrayOfInteger;
-    doubles: ArrayOfDouble;
+    ints: ArrayOfInteger = NIL;
+    doubles: ArrayOfDouble = NIL;
     strs: ArrayOfString;
     complexVal: Complex;
     // objs: Array of TDSSObject;
@@ -2367,6 +2405,7 @@ var
     integerPtr: PInteger;
     darray: PDoubleArray;
     mat: TCMatrix;
+    intVals: ArrayOfInteger = NIL;
     ValueCount: Array[0..3] of Integer;
 begin
     if (Index > 0) and (Index <= NumProperties) and 
@@ -2573,7 +2612,16 @@ begin
                     Exit;
                 end;
 
-                integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^;
+                if not (TPropertyFlag.ReadByFunction in PropertyFlags[Index]) then
+                    integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^
+                else
+                begin
+                    SetLength(intVals, intVal);
+                    ValueCount[0] := intVal;
+                    ValueCount[1] := intVal;
+                    TIntegersPropertyFunction(PropertyReadFunction[Index])(obj, PInteger(intVals), @ValueCount[0], -1);
+                    integerPtr := PInteger(intVals);
+                end;
 
                 propStr := '[';
                 for i := 1 to intVal do
@@ -2751,6 +2799,19 @@ var
 begin
     obj := TDSSObject(ptr);
     flags := PropertyFlags[Index];
+
+    if (TPropertyFlag.ConditionalReadOnly in flags) and ObjectReadOnlyFunc(obj) then
+    begin
+        if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.PermissiveProperties)) = 0 then
+        begin
+            DoSimpleMsg(
+                '%s.%s: This DSS property is currently read-only.',
+                [obj.FullName(), PropertyName[Index]],
+                2024105);
+        end;
+        Exit;
+    end;
+
     if TPropertyType.DSSObjectReferenceArrayProperty <> PropertyType[Index] then
     begin
         if (PropertyArrayAlternative[Index] = 0) then
@@ -2843,6 +2904,18 @@ begin
     if TPropertyType.DSSObjectReferenceProperty <> PropertyType[Index] then
         Exit;
 
+    if (TPropertyFlag.ConditionalReadOnly in flags) and ObjectReadOnlyFunc(obj) then
+    begin
+        if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.PermissiveProperties)) = 0 then
+        begin
+            DoSimpleMsg(
+                '%s.%s: This DSS property is currently read-only.',
+                [obj.FullName(), PropertyName[Index]],
+                2024105);
+        end;
+        Exit;
+    end;
+
     //TODO: add type validation -- e.g. PD element for EnergyMeter
     if (TPropertyFlag.WriteByFunction in flags) then
         TWriteObjRefPropertyFunction(Pointer(PropertyWriteFunction[Index]))(obj, Value)
@@ -2876,6 +2949,18 @@ begin
     begin
         pvalue := PAnsiChar(Value);
         SetObjStrings(ptr, Index, @pvalue, 1, setterFlags);
+        Exit;
+    end;
+
+    if (TPropertyFlag.ConditionalReadOnly in flags) and ObjectReadOnlyFunc(obj) then
+    begin
+        if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.PermissiveProperties)) = 0 then
+        begin
+            DoSimpleMsg(
+                '%s.%s: This DSS property is currently read-only.',
+                [obj.FullName(), PropertyName[Index]],
+                2024107);
+        end;
         Exit;
     end;
 
@@ -2922,17 +3007,6 @@ begin
         TPropertyType.StringEnumActionProperty,
         TPropertyType.MappedStringEnumProperty:
         begin
-            if (TPropertyFlag.ConditionalReadOnly in flags) and (PLongBool(PByte(obj) + PropertyOffset3[Index])^) then
-            begin
-                if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.PermissiveProperties)) = 0 then
-                begin
-                    DoSimpleMsg(
-                        '%s.%s: This DSS property is currently read-only.',
-                        [obj.FullName(), PropertyName[Index]],
-                        2024107);
-                end;
-                Exit;
-            end;
             SetObjInteger(obj, Index, TDSSEnum(Pointer(PropertyOffset2[Index])).StringToOrdinal(AnsiLowerCase(Value)), @prevInt, setterFlags);
         end;
     end;
@@ -3099,7 +3173,7 @@ begin
         Exit;
     end;
 
-    if (TPropertyFlag.ConditionalReadOnly in flags) and (PLongBool(PByte(obj) + PropertyOffset3[Index])^) then
+    if (TPropertyFlag.ConditionalReadOnly in flags) and ObjectReadOnlyFunc(obj) then
     begin
         if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.PermissiveProperties)) = 0 then
         begin
@@ -3468,7 +3542,6 @@ function TDSSObjectHelper.SetStrings(Index: Integer; Value: ArrayOfString; sette
 var
     ValuePChar: Array of PChar = NIL;
     i: Integer;
-var
     singleEdit: Boolean;
 begin
     singleEdit := not (Flg.EditingActive in Flags);
@@ -3696,6 +3769,7 @@ var
     flags: TPropertyFlags;
     obj: TDSSObject;
     valuePtrIncr: Integer = 1;
+    intVals: ArrayOfInteger = NIL;
 
     function checkSize(): Boolean;
     begin
@@ -3754,6 +3828,19 @@ begin
         DoSimpleMsg('%s.%s: "Broadcast" is not implemented for this property.', [TDSSObject(obj).FullName(), PropertyName[Index]], 202503);
         Exit;
     end;
+
+    if (TPropertyFlag.ConditionalReadOnly in flags) and ObjectReadOnlyFunc(obj) then
+    begin
+        if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.PermissiveProperties)) = 0 then
+        begin
+            DoSimpleMsg(
+                '%s.%s: This DSS property is currently read-only.',
+                [obj.FullName(), PropertyName[Index]],
+                2024105);
+        end;
+        Exit;
+    end;
+
     if (TDSSPropertySetterFlag.Broadcast in setterFlags) then
     begin
         if ValueCount <> 1 then
@@ -3817,10 +3904,21 @@ begin
                     Exit;
                 end;
             end;
-            integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^;
+            if not (TPropertyFlag.WriteByFunction in flags) then
+                integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^
+            else
+            begin
+                SetLength(intVals, maxSize);
+                integerPtr := PInteger(intVals);
+            end;
+                        
             if (valuePtrIncr <> 0) then
             begin
                 Move(Value^, integerPtr^, SizeOf(Integer) * ValueCount);
+                if (TPropertyFlag.WriteByFunction in flags) then
+                begin
+                    TWriteIntegersPropertyFunction(PropertyWriteFunction[Index])(obj, PInteger(intVals), Length(intVals), -1);
+                end;
                 Exit;
             end;
             // Broadcast needs a loop (**could broadcast*)
@@ -3828,6 +3926,10 @@ begin
             begin
                 integerPtr^ := Value^;
                 Inc(integerPtr);
+            end;
+            if (TPropertyFlag.WriteByFunction in flags) then
+            begin
+                TWriteIntegersPropertyFunction(PropertyWriteFunction[Index])(obj, PInteger(intVals), Length(intVals), -1);
             end;
         end;
         TPropertyType.MappedStringEnumArrayOnStructArrayProperty:
@@ -3982,6 +4084,19 @@ begin
     obj := TDSSObject(ptr);
     ptype := PropertyType[Index];
     flags := PropertyFlags[Index];
+
+    if (TPropertyFlag.ConditionalReadOnly in flags) and ObjectReadOnlyFunc(obj) then
+    begin
+        if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.PermissiveProperties)) = 0 then
+        begin
+            DoSimpleMsg(
+                '%s.%s: This DSS property is currently read-only.',
+                [obj.FullName(), PropertyName[Index]],
+                2024105);
+        end;
+        Exit;
+    end;
+
     case ptype of
         TPropertyType.ComplexProperty:
             if ValueCount = 2 then
@@ -4317,6 +4432,7 @@ var
     otherObjPtr: TDSSObjectPtr;
     allowNone: Boolean;
     valuePtrIncr: Integer = 1;
+    intVals: ArrayOfInteger = NIL;
 
     function checkSize(): Boolean;
     begin
@@ -4387,6 +4503,18 @@ begin
         begin
             valuePtrIncr := 0;
         end;
+    end;
+
+    if (TPropertyFlag.ConditionalReadOnly in flags) and ObjectReadOnlyFunc(obj) then
+    begin
+        if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.PermissiveProperties)) = 0 then
+        begin
+            DoSimpleMsg(
+                '%s.%s: This DSS property is currently read-only.',
+                [obj.FullName(), PropertyName[Index]],
+                2024105);
+        end;
+        Exit;
     end;
 
     case PropertyType[Index] of 
@@ -4566,7 +4694,13 @@ begin
             else
                 maxSize := PropertyOffset3[Index];
 
-            integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^;
+            if not (TPropertyFlag.WriteByFunction in flags) then
+                integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^
+            else
+            begin
+                SetLength(intVals, maxSize);
+                integerPtr := PInteger(intVals);
+            end;
 
             if not checkSize() then
                 Exit;
@@ -4577,6 +4711,11 @@ begin
                     integerPtr^ := TDSSEnum(Pointer(PropertyOffset2[Index])).StringToOrdinal(Value^);
                 Inc(Value, valuePtrIncr); // **could broadcast**
                 Inc(integerPtr);
+            end;
+
+            if (TPropertyFlag.WriteByFunction in flags) then
+            begin
+                TWriteIntegersPropertyFunction(PropertyWriteFunction[Index])(obj, PInteger(intVals), Length(intVals), -1);
             end;
         end;
         TPropertyType.MappedStringEnumProperty, // shortcut
@@ -4691,6 +4830,11 @@ begin
     if not ((Index > 0) and (Index <= NumProperties) and (PropertyOffset[Index] <> -1)) then
         Exit;
 
+    if (TPropertyFlag.SyncState in PropertyFlags[Index]) then
+    begin
+        TControlElem(obj).SyncState(true);
+    end;
+
     case PropertyType[Index] of
         TPropertyType.BusProperty:
             Result := TDSSCktElement(obj).GetBus(PropertyOffset[Index]);
@@ -4744,6 +4888,11 @@ begin
     Result := -1;
     if not ((Index > 0) and (Index <= NumProperties) and (PropertyOffset[Index] <> -1)) then
         Exit;
+
+    if (TPropertyFlag.SyncState in PropertyFlags[Index]) then
+    begin
+        TControlElem(obj).SyncState(true);
+    end;
 
     case PropertyType[Index] of
         TPropertyType.IntegerOnStructArrayProperty:
@@ -4824,6 +4973,11 @@ begin
     begin
         Result := DSS_RecreateArray_PDouble(ResultPtr, ResultCount, 0);
         Exit;
+    end;
+
+    if (TPropertyFlag.SyncState in PropertyFlags[Index]) then
+    begin
+        TControlElem(obj).SyncState(true);
     end;
 
     case PropertyType[Index] of
@@ -5010,6 +5164,11 @@ begin
         Exit;
     end;
 
+    if (TPropertyFlag.SyncState in PropertyFlags[Index]) then
+    begin
+        TControlElem(obj).SyncState(true);
+    end;
+
     case PropertyType[Index] of
         TPropertyType.IntegerArrayProperty:
         begin
@@ -5095,6 +5254,8 @@ var
     // stringPtr: PString;
     otherObjPtr: TDSSObjectPtr;
     Result: PPAnsiCharArray0;
+    intVals: ArrayOfInteger;
+    ValueCount: Array[0..3] of TAPISize;
     // ObjResultPtr: TDSSObjectPtr; 
     // ObjResultCount: Array[0..3] of TAPISize;
 begin
@@ -5103,6 +5264,12 @@ begin
         Result := DSS_RecreateArray_PPAnsiChar(ResultPtr, ResultCount, 0);
         Exit;
     end;
+
+    if (TPropertyFlag.SyncState in PropertyFlags[Index]) then
+    begin
+        TControlElem(obj).SyncState(true);
+    end;
+
     ptype := PropertyType[Index];
     case ptype of
         TPropertyType.BusesOnStructArrayProperty,
@@ -5253,7 +5420,17 @@ begin
             if count <= 0 then
                 Exit;
 
-            integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^;
+            if not (TPropertyFlag.ReadByFunction in PropertyFlags[Index]) then
+                integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^
+            else
+            begin
+                SetLength(intVals, count);
+                ValueCount[0] := count;
+                ValueCount[1] := count;
+                TIntegersPropertyFunction(PropertyReadFunction[Index])(obj, PInteger(intVals), @ValueCount[0], -1);
+                integerPtr := PInteger(intVals);
+            end;
+
             if integerPtr = NIL then
                 Result := DSS_RecreateArray_PPAnsiChar(ResultPtr, ResultCount, 0)
             else
@@ -5299,6 +5476,11 @@ begin
     Result := NIL;
     if not ((Index > 0) and (Index <= NumProperties) and (PropertyOffset[Index] <> -1)) then
         Exit;
+
+    if (TPropertyFlag.SyncState in PropertyFlags[Index]) then
+    begin
+        TControlElem(obj).SyncState(true);
+    end;
 
     case PropertyType[Index] of
         TPropertyType.DSSObjectReferenceProperty:
@@ -5563,6 +5745,7 @@ var
     integerPtr: PInteger;
     count, step: Integer;
     obj: TDSSObject;
+    ValueCount: Array[0..3] of TAPISize;
 begin
     Result := -1;
     if not ((Index > 0) and (Index <= NumProperties) and (PropertyOffset[Index] <> -1)) then
@@ -5606,9 +5789,19 @@ begin
                 Exit;
             end;
 
-            integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^;
-            inc(integerPtr, ElementIndex);
-            Result := integerPtr^;
+            if not (TPropertyFlag.ReadByFunction in PropertyFlags[Index]) then
+            begin
+                integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^;
+                inc(integerPtr, ElementIndex);
+                Result := integerPtr^;
+            end
+            else
+            begin
+                ValueCount[0] := 1;
+                ValueCount[1] := 1;
+                integerPtr := PInteger(@Result);
+                TIntegersPropertyFunction(PropertyReadFunction[Index])(obj, integerPtr, @ValueCount[0], ElementIndex);
+            end;            
         end;
         TPropertyType.MappedStringEnumArrayOnStructArrayProperty:
         begin
@@ -5678,13 +5871,14 @@ function TDSSClassHelper.GetObjStringArrayElement(obj: Pointer; Index: Integer; 
     // Fuse.Normal/Fuse.State: whole array, can change single element without issues
     // Line/LineGeometry.Conductors as str
 var
-    count: Integer;
+    intVal, count: Integer;
     // step: Integer;
     stringList: TStringList;
     ptype: TPropertyType;
     integerPtr: PInteger;
     // stringPtr: PString;
     otherObjPtr: TDSSObjectPtr;
+    ValueCount: Array[0..3] of TAPISize;
     // ObjResultCount: Array[0..3] of TAPISize;
 begin
     Result := '';
@@ -5869,13 +6063,24 @@ begin
             end;
 
             integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^;
-            if integerPtr = NIL then
-                Result := ''
+            if not (TPropertyFlag.ReadByFunction in PropertyFlags[Index]) then
+            begin
+                integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^;
+                if integerPtr = NIL then
+                begin
+                    Result := '';
+                    Exit;
+                end;
+                inc(integerPtr, ElementIndex);
+            end
             else
             begin
-                inc(integerPtr, ElementIndex);
-                Result := TDSSEnum(Pointer(PropertyOffset2[Index])).OrdinalToString(integerPtr^);
-            end;
+                ValueCount[0] := 1;
+                ValueCount[1] := 1;
+                integerPtr := PInteger(@intVal);
+                TIntegersPropertyFunction(PropertyReadFunction[Index])(obj, integerPtr, ValueCount, ElementIndex);
+            end;            
+            Result := TDSSEnum(Pointer(PropertyOffset2[Index])).OrdinalToString(integerPtr^);
         end;
         TPropertyType.MappedStringEnumArrayOnStructArrayProperty:
         begin
@@ -6003,7 +6208,7 @@ begin
     ptype := PropertyType[Index];
     flags := PropertyFlags[Index];
 
-    if (TPropertyFlag.ConditionalReadOnly in flags) and (PLongBool(PByte(obj) + PropertyOffset3[Index])^) then
+    if (TPropertyFlag.ConditionalReadOnly in flags) and ObjectReadOnlyFunc(obj) then
     begin
         if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.PermissiveProperties)) = 0 then
         begin
@@ -6238,6 +6443,19 @@ begin
     end;
     obj := TDSSObject(ptr);
     flags := PropertyFlags[Index];
+
+    if (TPropertyFlag.ConditionalReadOnly in flags) and ObjectReadOnlyFunc(obj) then
+    begin
+        if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.PermissiveProperties)) = 0 then
+        begin
+            DoSimpleMsg(
+                '%s.%s: This DSS property is currently read-only.',
+                [obj.FullName(), PropertyName[Index]],
+                2024105);
+        end;
+        Exit;
+    end;
+
     case PropertyType[Index] of
         TPropertyType.IntegerArrayProperty:
         begin
@@ -6277,9 +6495,16 @@ begin
                 Exit;
             end;
 
-            integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^;
-            inc(integerPtr, ElementIndex);
-            integerPtr^ := Value;
+            if not (TPropertyFlag.WriteByFunction in flags) then
+            begin
+                integerPtr := PPInteger(PByte(obj) + PropertyOffset[Index])^;
+                inc(integerPtr, ElementIndex);
+                integerPtr^ := Value;
+            end
+            else
+            begin
+                TWriteIntegersPropertyFunction(PropertyWriteFunction[Index])(obj, @Value, 1, ElementIndex);
+            end;
         end;
         TPropertyType.MappedStringEnumArrayOnStructArrayProperty:
         begin
@@ -6359,6 +6584,7 @@ begin
     // Transformer/AutoTrans/XfmrCode.Conns as str: All have element versions maybe we could reuse it
     // Fuse.Normal/Fuse.State: whole array, can change single element without issues
     // Line/LineGeometry.Conductors as str
+    // States for Fuse, and future Relay, Recloser, SwtControl.
     DoSimpleMsg(
         '%s.%s: NOT IMPLEMENTED! Cannot set individual elements of this property (yet).',
             [TDSSObject(ptr).FullName(), PropertyName[Index]]

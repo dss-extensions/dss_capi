@@ -396,6 +396,10 @@ begin
     getLSArray(obj.NumPoints, obj.dQ, obj.sQ, ResultPtr, ResultCount, ElementIndex);
 end;
 
+function IsReadOnly(obj: TObj): Boolean;
+begin
+    Result := obj.ExternalMemory;
+end;
 
 procedure TLoadShape.DefineProperties();
 var 
@@ -406,6 +410,7 @@ begin
     PopulatePropertyNames(0, NumPropsThisClass, PropInfo, PropInfoLegacy);
 
     PropertyStructArrayCountOffset := PtrInt(@obj.NumPoints);
+    ObjectReadOnlyFunc := @IsReadOnly;
 
     SpecSetNames := ArrayOfString.Create(
         'PMult, QMult, Hour',
@@ -423,7 +428,6 @@ begin
         TSpecSet.Create(ord(TProp.SngFile)),
         TSpecSet.Create(ord(TProp.DblFile))
     );
-    
 
     // boolean properties
     PropertyType[ord(TProp.MemoryMapping)] := TPropertyType.BooleanProperty;
@@ -475,14 +479,12 @@ begin
     PropertyType[ord(TProp.hour)] := TPropertyType.DoubleArrayProperty;
     PropertyOffset[ord(TProp.hour)] := PtrInt(@obj.dH);
     PropertyOffset2[ord(TProp.hour)] := PtrInt(@obj.NumPoints);
-    PropertyOffset3[ord(TProp.hour)] := PtrInt(@obj.ExternalMemory);
     PropertyFlags[ord(TProp.hour)] := [TPropertyFlag.CustomSetRaw, TPropertyFlag.ReadByFunction, TPropertyFlag.CustomGet, TPropertyFlag.ConditionalReadOnly, TPropertyFlag.RequiredInSpecSet];
     PropertyReadFunction[ord(TProp.hour)] := @getHour;
 
     PropertyType[ord(TProp.mult)] := TPropertyType.DoubleArrayProperty;
     PropertyOffset[ord(TProp.mult)] := PtrInt(@obj.dP);
     PropertyOffset2[ord(TProp.mult)] := PtrInt(@obj.NumPoints);
-    PropertyOffset3[ord(TProp.mult)] := PtrInt(@obj.ExternalMemory);
     PropertyFlags[ord(TProp.mult)] := [TPropertyFlag.CustomSetRaw, TPropertyFlag.ReadByFunction, TPropertyFlag.CustomGet, TPropertyFlag.ConditionalReadOnly, TPropertyFlag.Redundant];
     PropertyRedundantWith[ord(TProp.mult)] := ord(TProp.pmult);
     PropertyReadFunction[ord(TProp.mult)] := @getPMult;
@@ -490,14 +492,12 @@ begin
     PropertyType[ord(TProp.Pmult)] := TPropertyType.DoubleArrayProperty;
     PropertyOffset[ord(TProp.Pmult)] := PtrInt(@obj.dP);
     PropertyOffset2[ord(TProp.Pmult)] := PtrInt(@obj.NumPoints);
-    PropertyOffset3[ord(TProp.Pmult)] := PtrInt(@obj.ExternalMemory);
     PropertyFlags[ord(TProp.Pmult)] := [TPropertyFlag.CustomSetRaw, TPropertyFlag.ReadByFunction, TPropertyFlag.CustomGet, TPropertyFlag.ConditionalReadOnly, TPropertyFlag.RequiredInSpecSet];
     PropertyReadFunction[ord(TProp.Pmult)] := @getPMult;
 
     PropertyType[ord(TProp.Qmult)] := TPropertyType.DoubleArrayProperty;
     PropertyOffset[ord(TProp.Qmult)] := PtrInt(@obj.dQ);
     PropertyOffset2[ord(TProp.Qmult)] := PtrInt(@obj.NumPoints);
-    PropertyOffset3[ord(TProp.Qmult)] := PtrInt(@obj.ExternalMemory);
     PropertyFlags[ord(TProp.Qmult)] := [TPropertyFlag.CustomSetRaw, TPropertyFlag.ReadByFunction, TPropertyFlag.CustomGet, TPropertyFlag.ConditionalReadOnly];
     PropertyReadFunction[ord(TProp.Qmult)] := @getQMult;
 

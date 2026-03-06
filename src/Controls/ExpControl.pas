@@ -390,8 +390,8 @@ begin
     if FPVSystemPointerList.Count > 0 then
     begin
     // Setting the terminal of the ExpControl device to same as the 1st PVSystem element
-        SetMonitoredElement(TDSSCktElement(FPVSystemPointerList.Get(1)));   // Set MonitoredElement() to 1st PVSystem in lise
-        Setbus(1, MonitoredElement().FirstBus());
+        SetMonitoredElement(TDSSCktElement(FPVSystemPointerList.Get(1)));   // Set MonitoredElement to 1st PVSystem in lise
+        Setbus(1, MonitoredElement.FirstBus());
     end;
 
     maxord := 0; // will be the size of cBuffer
@@ -421,14 +421,14 @@ begin
   // TEMC - from here to inherited was copied from InvControl
     FNphases := 3;
     SetNConds(3);
-    Setbus(1, MonitoredElement().GetBus(ElementTerminal));
+    Setbus(1, MonitoredElement.GetBus(ElementTerminal));
     if FPVSystemPointerList.Count > 0 then
     begin
     // Setting the terminal of the ExpControl device to same as the 1st PVSystem element
     // This sets it to a realistic value to avoid crashes later
-        SetMonitoredElement(TDSSCktElement(FPVSystemPointerList.Get(1)));   // Set MonitoredElement() to 1st PVSystem in lise
-        Setbus(1, MonitoredElement().FirstBus());
-        FNphases := MonitoredElement().NPhases;
+        SetMonitoredElement(TDSSCktElement(FPVSystemPointerList.Get(1)));   // Set MonitoredElement to 1st PVSystem in lise
+        Setbus(1, MonitoredElement.FirstBus());
+        FNphases := MonitoredElement.NPhases;
         SetNConds(Nphases);
     end;
     inherited;

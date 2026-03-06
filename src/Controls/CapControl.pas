@@ -258,13 +258,13 @@ begin
     PropertyType[ord(TProp.capacitor)] := TPropertyType.DSSObjectReferenceProperty;
     PropertyOffset[ord(TProp.capacitor)] := PtrInt(@obj.controlledElement);
     PropertyOffset2[ord(TProp.capacitor)] := PtrInt(DSS.CapacitorClass);
-    PropertyWriteFunction[ord(TProp.capacitor)] := @SetControlledElement;
+    PropertyWriteFunction[ord(TProp.capacitor)] := @SetObjControlledElement;
     PropertyFlags[ord(TProp.capacitor)] := [TPropertyFlag.WriteByFunction, TPropertyFlag.CheckForVar, TPropertyFlag.Required]; // will automatically substitute @var value
 
     PropertyType[ord(TProp.element)] := TPropertyType.DSSObjectReferenceProperty;
-    PropertyOffset[ord(TProp.element)] := PtrInt(@obj.FMonitoredElement);
+    PropertyOffset[ord(TProp.element)] := PtrInt(@obj.MonitoredElement);
     PropertyOffset2[ord(TProp.element)] := 0;
-    PropertyWriteFunction[ord(TProp.element)] := @SetMonitoredElement; // TODO: move to side-effect instead?
+    PropertyWriteFunction[ord(TProp.element)] := @SetObjMonitoredElement; // TODO: move to side-effect instead?
     PropertyFlags[ord(TProp.element)] := [TPropertyFlag.WriteByFunction];// [TPropertyFlag.CheckForVar]; // not required for general cktelements
 
     PropertyType[ord(TProp.ControlSignal)] := TPropertyType.DSSObjectReferenceProperty;
@@ -305,6 +305,7 @@ begin
     // integer properties
     PropertyType[ord(TProp.terminal)] := TPropertyType.IntegerProperty;
     PropertyOffset[ord(TProp.terminal)] := PtrInt(@obj.ElementTerminal);
+    PropertyFlags[ord(TProp.Terminal)] := [TPropertyFlag.NonNegative, TPropertyFlag.NonZero];
 
     // double properties (default type)
     PropertyOffset[ord(TProp.PTratio)] := PtrInt(@obj.ControlVars.PTRatio);
@@ -313,7 +314,7 @@ begin
     PropertyOffset[ord(TProp.OFFsetting)] := PtrInt(@obj.ControlVars.OFF_Value);
     
     PropertyOffset[ord(TProp.Delay)] := PtrInt(@obj.ControlVars.ONDelay);
-    PropertyFlags[ord(TProp.Delay)] := [TPropertyFlag.Units_s];
+    PropertyFlags[ord(TProp.Delay)] := [TPropertyFlag.Units_s, TPropertyFlag.NonNegative];
 
     PropertyOffset[ord(TProp.Vmax)] := PtrInt(@obj.ControlVars.Vmax);
     PropertyFlags[ord(TProp.Vmax)] := [TPropertyFlag.Units_V];
@@ -322,10 +323,10 @@ begin
     PropertyFlags[ord(TProp.Vmin)] := [TPropertyFlag.Units_V];
 
     PropertyOffset[ord(TProp.DelayOFF)] := PtrInt(@obj.ControlVars.OFFDelay);
-    PropertyFlags[ord(TProp.DelayOFF)] := [TPropertyFlag.Units_s];
+    PropertyFlags[ord(TProp.DelayOFF)] := [TPropertyFlag.Units_s, TPropertyFlag.NonNegative];
 
     PropertyOffset[ord(TProp.DeadTime)] := PtrInt(@obj.ControlVars.DeadTime);
-    PropertyFlags[ord(TProp.DeadTime)] := [TPropertyFlag.Units_s];
+    PropertyFlags[ord(TProp.DeadTime)] := [TPropertyFlag.Units_s, TPropertyFlag.NonNegative];
 
     PropertyOffset[ord(TProp.pctMinkvar)] := PtrInt(@obj.FpctMinKvar);
 
@@ -438,7 +439,7 @@ begin
 
     ControlVars.CapacitorName := Other.ControlVars.CapacitorName;
     SetControlledElement(Other.controlledElement);  // Pointer to target circuit element
-    SetMonitoredElement(Other.MonitoredElement());  // Pointer to target circuit element
+    SetMonitoredElement(Other.MonitoredElement);  // Pointer to target circuit element
 
     ElementTerminal := Other.ElementTerminal;
     with ControlVars do
@@ -580,9 +581,9 @@ begin
 
     if (ControlType <> FOLLOWCONTROL) then
     begin
-        if MonitoredElement() = NIL then
+        if MonitoredElement = NIL then
             raise Exception.Create(Format(_('%s: "Element" is not set, aborting.'), [FullName()]));
-        effElement := MonitoredElement();
+        effElement := MonitoredElement;
     end
     else
     begin
@@ -635,9 +636,9 @@ begin
         FNphases := controlledElement.NPhases;
         SetNConds(FNphases);
     end;
-    if MonitoredElement() <> NIL then
+    if MonitoredElement <> NIL then
     begin
-        effElement := MonitoredElement();
+        effElement := MonitoredElement;
     end
     else
     begin
@@ -796,21 +797,21 @@ begin
             AVGPHASES:
             begin
                 ControlVoltage := 0.0;
-                for i := 1 to MonitoredElement().NPhases do
+                for i := 1 to MonitoredElement.NPhases do
                     ControlVoltage := ControlVoltage + Cabs(cBuffer[i]);
-                ControlVoltage := ControlVoltage / MonitoredElement().NPhases / PTRatio;
+                ControlVoltage := ControlVoltage / MonitoredElement.NPhases / PTRatio;
             end;
             MAXPHASE:
             begin
                 ControlVoltage := 0.0;
-                for i := 1 to MonitoredElement().NPhases do
+                for i := 1 to MonitoredElement.NPhases do
                     ControlVoltage := Max(ControlVoltage, Cabs(cBuffer[i]));
                 ControlVoltage := ControlVoltage / PTRatio;
             end;
             MINPHASE:
             begin
                 ControlVoltage := 1.0E50;
-                for i := 1 to MonitoredElement().NPhases do
+                for i := 1 to MonitoredElement.NPhases do
                     ControlVoltage := Min(ControlVoltage, Cabs(cBuffer[i]));
                 ControlVoltage := ControlVoltage / PTRatio;
             end;
@@ -870,7 +871,7 @@ begin
                     GetBusVoltages(ActiveCircuit.Buses[VOverrideBusIndex], cBuffer);
                 end
                 else
-                    MonitoredElement().GetTermVoltages(ElementTerminal, cBuffer);
+                    MonitoredElement.GetTermVoltages(ElementTerminal, cBuffer);
 
                 GetControlVoltage(Vtest);
 
@@ -901,7 +902,7 @@ begin
                 CURRENTCONTROL:
                 begin
                     // Check largest Current of all phases of monitored element
-                    MonitoredElement().GetCurrents(cBuffer);
+                    MonitoredElement.GetCurrents(cBuffer);
 
                     GetControlCurrent(CurrTest);
 
@@ -937,7 +938,7 @@ begin
 
                 VOLTAGECONTROL:
                 begin
-                    MonitoredElement().GetTermVoltages(ElementTerminal, cBuffer);
+                    MonitoredElement.GetTermVoltages(ElementTerminal, cBuffer);
 
                     GetControlVoltage(Vtest);
 
@@ -973,8 +974,8 @@ begin
 
                 KVARCONTROL:
                 begin
-                    //----MonitoredElement().SetActiveTerminalIdx(ElementTerminal);
-                    S := MonitoredElement().Power(ElementTerminal);
+                    //----MonitoredElement.SetActiveTerminalIdx(ElementTerminal);
+                    S := MonitoredElement.Power(ElementTerminal);
                     Q := S.im * 0.001;  // kvar
 
                     case PresentState of
@@ -1009,12 +1010,12 @@ begin
                     if UserModel.Exists() then   // selects the model associated with this control
                     begin
                         // Load up test data into the public data record
-                        SampleP := MonitoredElement().Power(ElementTerminal) * 0.001;  // kW kvar
+                        SampleP := MonitoredElement.Power(ElementTerminal) * 0.001;  // kW kvar
 
-                        MonitoredElement().GetTermVoltages(ElementTerminal, cBuffer);
+                        MonitoredElement.GetTermVoltages(ElementTerminal, cBuffer);
                         GetControlVoltage(SampleV);
 
-                        MonitoredElement().GetCurrents(cBuffer);
+                        MonitoredElement.GetCurrents(cBuffer);
                         GetControlCurrent(SampleCurr);
 
                         NumCapSteps := ControlledCapacitor.NumSteps();
@@ -1093,8 +1094,8 @@ begin
 
                 PFCONTROL: // PF
                 begin
-                      //----MonitoredElement().SetActiveTerminalIdx(ElementTerminal);
-                    S := MonitoredElement().Power(ElementTerminal);
+                      //----MonitoredElement.SetActiveTerminalIdx(ElementTerminal);
+                    S := MonitoredElement.Power(ElementTerminal);
                     PF := PF1to2(S);
 
                     // PF is in range of 0 .. 2;  Leading is 1..2

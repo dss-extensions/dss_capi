@@ -1,7 +1,7 @@
 
 unit DSSClass;
 // ----------------------------------------------------------
-// Copyright (c) 2018-2024 DSS-Extensions contributors
+// Copyright (c) 2018-2026 DSS-Extensions contributors
 // Copyright (c) 2008-2015, Electric Power Research Institute, Inc.
 // All rights reserved.
 // ----------------------------------------------------------
@@ -58,7 +58,8 @@ type
         // DontResetYPrimInvalid = 1024, -- reserved for a near future
         LegacySMARTDS = 2048,
         StatefulCurves = 4096,
-        LegacyLineModel = 8192
+        LegacyLineModel = 8192,
+        FutureFeatures = 16384
     );
 
     DSSSaveFlag = (
@@ -157,7 +158,7 @@ type
         AltIndex, // only used for LineGeometry (nphases vs. nconds etc.)
         SizeIsFunction,
         SilentReadOnly, //TODO: SilentRO=ignore writes. We might want to change this in the future to error out instead of ignoring
-        ConditionalReadOnly, // only implemented for MappedStringEnumProperty
+        ConditionalReadOnly, // implementation required for MappedStringEnumProperty, MappedStringEnumArrayProperty, DoubleArrayProperty
         ConditionalValue, // for sym comp in LineCode
         ApplyRound, // for double arrays -- read doubles and then round the values
         CheckForVar, // for object references
@@ -175,6 +176,7 @@ type
         InverseValue, // e.g. for G if exposed as R
         SuppressJSON,
         Deprecated,
+        Alias,
         Required,
         RequiredInSpecSet,
         NoDefault,
@@ -182,6 +184,8 @@ type
         TrapZero,
         ReplaceZero,
         AllowBroadcast,
+        AllowBroadcastDSS,
+        SyncState, // for switch-like control objects
 
         Ordering_First,
         Ordering_Last,
@@ -317,6 +321,7 @@ type
     TStringPropertyFunction = function (obj: Pointer): String;
     TStringListPropertyFunction = function (obj: Pointer): TStringList;
     TDoublesPropertyFunction = procedure (obj: Pointer; var ResultPtr: PDouble; ResultCount: PAPISize; ElementIndex: Integer);
+    TIntegersPropertyFunction = procedure (obj: Pointer; var ResultPtr: PInteger; ResultCount: PAPISize; ElementIndex: Integer);
     // TObjRefsPropertyFunction = procedure (obj: Pointer; var ResultPtr: PPointer; ResultCount: PAPISize; ElementIndex: Integer);
 
     // TDoubleArrayPropertyFunction = function (obj: Pointer): ArrayOfDouble;
@@ -328,6 +333,7 @@ type
     TWriteStringListPropertyFunction = procedure (obj: Pointer; Value: TStringList);
     TWriteObjRefsPropertyFunction = procedure (obj: Pointer; Values: PPointer; ValueCount: Integer; setterFlags: TDSSPropertySetterFlags; ElementIndex: Integer);
     TWriteDoublesPropertyFunction = procedure (obj: Pointer; Values: PDouble; ValueCount: Integer; ElementIndex: Integer);
+    TWriteIntegersPropertyFunction = procedure (obj: Pointer; Values: PInteger; ValueCount: Integer; ElementIndex: Integer);
     TEnumActionProcedure = TWriteIntegerPropertyFunction;
     TActionProcedure = procedure (obj: Pointer);
 
@@ -384,6 +390,8 @@ type
     dss_callback_message_t = function (DSS: TDSSContext; messageStr: PChar; messageType: Integer; messageSize: int64; messageSubType: Integer = 0): Integer; CDECL;
     altdss_callback_event_t = procedure (DSS: TDSSContext; eventCode: TAltDSSEvent; step: Integer; obj: Pointer); CDECL;
     altdss_callbacks_event_t = Array of altdss_callback_event_t;
+
+    TObjectReadOnlyFunc = function(obj: Pointer): Boolean;
 
     // Base for all collection classes
     TDSSClass = class;
@@ -442,6 +450,8 @@ type
         PropertyStructArrayOffset, 
         PropertyStructArrayStep, 
         PropertyStructArrayCountOffset: PtrInt;
+
+        ObjectReadOnlyFunc: TObjectReadOnlyFunc;
 
         PropertyFlags: Array of TPropertyFlags; //TODO: 0 is unused until things are migrated later
 
@@ -763,6 +773,8 @@ type
         skipFileRegExp: TRegExpr;
 
         PDEProxyClass: TProxyClass;
+        futureFeatures: Boolean;
+        currentAPILevel: Integer;
 
         constructor Create(_Parent: TDSSContext = nil; _IsPrime: Boolean = False);
         destructor Destroy; override;
@@ -1050,6 +1062,16 @@ begin
         end;
     end;
 
+    futureFeatures := (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.FutureFeatures)) <> 0;
+    if (Parent <> NIL) then
+    begin
+        futureFeatures := Parent.futureFeatures;
+    end;
+    if futureFeatures then
+        currentAPILevel := 20260301
+    else
+        currentAPILevel := 20260101;
+
     Enums := TObjectList.Create();
 
     // Populate enum info
@@ -1190,7 +1212,7 @@ begin
     ProfilePhasesEnum.HybridMin := 0;
     Enums.Add(ProfilePhasesEnum);
 
-    CompatFlagsEnum := TDSSEnum.Create('AltDSSCompatFlags', True, 3, 11,
+    CompatFlagsEnum := TDSSEnum.Create('AltDSSCompatFlags', True, 4, 11,
         [
             'NoSolverFloatChecks',
             'BadPrecision',
@@ -1205,7 +1227,8 @@ begin
             // 'DontResetYPrimInvalid', -- reserved for a near future
             'LegacySMARTDS',
             'StatefulCurves',
-            'LegacyLineModel'
+            'LegacyLineModel',
+            'FutureFeatures'
         ],
         [
             ord(DSSCompatFlag.NoSolverFloatChecks), 
@@ -1221,7 +1244,8 @@ begin
             // ord(DSSCompatFlag.DontResetYPrimInvalid), -- reserved for a near future
             ord(DSSCompatFlag.LegacySMARTDS),
             ord(DSSCompatFlag.StatefulCurves),
-            ord(DSSCompatFlag.LegacyLineModel)
+            ord(DSSCompatFlag.LegacyLineModel),
+            ord(DSSCompatFlag.FutureFeatures)
         ]
     );
     CompatFlagsEnum.TryExactFirst := True;
@@ -1274,6 +1298,7 @@ begin
     
     LastCmdLine := '';
     RedirFile := '';
+
 
     // Use the current working directory as the initial datapath when using DSS_CAPI
     SetDataPath(self, StartupDirectory);
@@ -1338,6 +1363,7 @@ begin
     FControlProxyObj := TControlProxyObj.Create(self);
     
     DSSExecutive := TExecutive.Create(self);
+
     DSSExecutive.CreateDefaultDSSItems();
     
     CIMExporter := TCIMExporter.Create(self);
@@ -1520,6 +1546,7 @@ begin
     PropertyOffset3 := nil;
     PropertyWriteFunction := nil;
     PropertyReadFunction := nil;
+    ObjectReadOnlyFunc := nil;
     // PropertyStep := nil;
     PropertyStructArrayIndexOffset := 0;
     PropertyStructArrayIndexOffset2 := 0;
@@ -1977,7 +2004,7 @@ end;
 
 procedure TDSSClass.DefineProperties();
 var
-    i, nextZorder, propIdx, zorder, outIdx: Integer;
+    i, o, nextZorder, propIdx, zorder, outIdx: Integer;
     propZorder: ArrayOfInteger;
     ptype: TPropertyType;
     flags: TPropertyFlags;
@@ -1994,11 +2021,39 @@ begin
     ActiveProperty := ActiveProperty + NumPropsThisClass;
 
     CommandList := TCommandList.Create(SliceProps(PropertyName, NumProperties));
-
     for i := 1 to NumProperties do
     begin
         PropertyNameLowercase[i] := AnsiLowerCase(PropertyName[i]);
     end;
+
+    // Check for deprecated aliases
+    for i := 1 to NumProperties do
+    begin
+        if (PropertyRedundantWith[i] = 0) or not (TPropertyFlag.Alias in PropertyFlags[i])  or not (TPropertyFlag.Deprecated in PropertyFlags[i]) then
+            continue;
+
+        o := PropertyRedundantWith[i];
+        PropertyFlags[i] := PropertyFlags[o];
+        Include(PropertyFlags[i], TPropertyFlag.Deprecated);
+        Include(PropertyFlags[i], TPropertyFlag.Alias);
+
+        PropertyArrayAlternative[i] := PropertyArrayAlternative[o];
+        PropertySizingPropertyIndex[i] := PropertySizingPropertyIndex[o];
+        PropertyIteratorPropertyIndex[i] := PropertyIteratorPropertyIndex[o];
+        PropertySource[i] := PropertySource[o];
+        PropertyScale[i] := PropertyScale[o];
+        PropertyValueOffset[i] := PropertyValueOffset[o];
+        PropertyTrapZero[i] := PropertyTrapZero[o];
+        PropertyType[i] := PropertyType[o];
+        PropertyWriteFunction[i] := PropertyWriteFunction[o];
+        PropertyReadFunction[i] := PropertyReadFunction[o];
+        PropertyOffset[i] := PropertyOffset[o];
+        PropertyOffset2[i] := PropertyOffset2[o];
+        PropertyOffset3[i] := PropertyOffset3[o];
+
+        PropertyDeprecatedMessage[i] := Format('Deprecated and replaced by `%s`', [PropertyName[o]]);
+    end;
+
 
     // Refine property order for loading from and saving to alternative formats
     SetLength(propZorder, NumProperties + 1); // include name as 0
