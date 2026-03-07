@@ -962,19 +962,36 @@ begin
             end;
         end;
         3:
-        begin    // C matrix specified
-            for i := 1 to Fnphases do
-            begin
-                ioffset := (i - 1) * Fnphases;
-                for j := 1 to Fnphases do
-                begin
-                    Value := Cmplx(0.0, Cmatrix[(iOffset + j)] * w);
-                    YprimWork[i, j] := Value;
-                    YprimWork[i + Fnphases, j + Fnphases] := Value;
-                    Value := -Value;
-                    YprimWork[i, j + Fnphases] := Value;
-                    YprimWork[j + Fnphases, i] := Value;
+        begin// C matrix specified
+            case Connection of
+                TCapacitorConnection.Delta:
+                begin   // Line-Line
+                    for i := 1 to Fnphases do
+                    begin
+                        ioffset := (i - 1) * Fnphases;
+                        for j := 1 to Fnphases do
+                        begin
+                            Value := Cmplx(0.0, Cmatrix[(iOffset + j)] * w);
+                            YprimWork[i, j] := Value;
+                        end;
+                    end;
                 end;
+            else
+            begin // Wye
+                for i := 1 to Fnphases do
+                begin
+                    ioffset := (i - 1) * Fnphases;
+                    for j := 1 to Fnphases do
+                    begin
+                        Value := Cmplx(0.0, Cmatrix[(iOffset + j)] * w);
+                        YprimWork[i, j] := Value;
+                        YprimWork[i + Fnphases, j + Fnphases] := Value;
+                        Value := -Value;
+                        YprimWork[i, j + Fnphases] := Value;
+                        YprimWork[j + Fnphases, i] := Value;
+                    end;
+                end;
+            end;
             end;
         end;
     end;
