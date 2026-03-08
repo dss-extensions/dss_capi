@@ -2018,6 +2018,8 @@ begin
         Exit;
     end;
 
+    MaxBusNameLength := Max(MaxBusNameLength, Length(BusName));
+
     Result := BusList.Find(BusName);
     if Result = 0 then
     begin
@@ -2249,6 +2251,7 @@ begin
     NumNodes := 0;
 
     // Now redo all enabled circuit elements
+    MaxBusNameLength := 4;
     for element in CktElements do
     begin
         if element.Enabled() then

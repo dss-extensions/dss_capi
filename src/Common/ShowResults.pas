@@ -78,10 +78,6 @@ uses
     KLUSolve,
     DSSHelper;
 
-var
-    MaxBusNameLength: Integer;
-    MaxDeviceNameLength: Integer;
-
 const
     TABCHAR: Char = chr(9);
     paddotsString: String = ' .................................................'; //50 dots
@@ -99,27 +95,17 @@ begin
     FireOffEditor(DSS, FileNm);
 end;
 
-procedure SetMaxBusNameLength(DSS: TDSSContext);
-var
-    i: Integer;
-begin
-    MaxBusNameLength := 4;
-    with DSS.ActiveCircuit do
-        for i := 1 to NumBuses do
-            MaxBusNameLength := Max(MaxBusNameLength, Length(BusList.NameOfIndex(i)));
-end;
-
 procedure SetMaxDeviceNameLength(DSS: TDSSContext);
 var
     i: Integer;
     element: TDSSCktElement;
 begin
-    MaxDeviceNameLength := 0;
+    DSS.ActiveCircuit.MaxDeviceNameLength := 0;
     with DSS.ActiveCircuit do
         for i := 1 to NumDevices do
         begin
             element := TDSSCktElement(CktElements.At(i));
-            MaxDeviceNameLength := Max(MaxDeviceNameLength, (Length(element.Name()) + Length(element.ParentClass.Name) + 1));
+            DSS.ActiveCircuit.MaxDeviceNameLength := Max(DSS.ActiveCircuit.MaxDeviceNameLength, (Length(element.Name()) + Length(element.ParentClass.Name) + 1));
         end;
 end;
 
@@ -194,7 +180,7 @@ begin
             V0V1 := 0.0;
         end;
 
-        FSWriteln(F, Format('%s %9.4g  %9.4g  %9.4g  %9.4g %9.4g %9.4g', [Pad(BusList.NameOfIndex(i), MaxBusNameLength), V1, Vpu, V2, V2V1, V0, V0V1]));
+        FSWriteln(F, Format('%s %9.4g  %9.4g  %9.4g  %9.4g %9.4g %9.4g', [Pad(BusList.NameOfIndex(i), DSS.ActiveCircuit.MaxBusNameLength), V1, Vpu, V2, V2V1, V0, V0V1]));
 
     end; {With}
 
@@ -302,7 +288,7 @@ begin
     NCond := pElem.NConds();
     Nterm := pElem.NTerms();
     k := 0;
-    BusName := Pad(StripExtension(pElem.FirstBus()), MaxBusNameLength);
+    BusName := Pad(StripExtension(pElem.FirstBus()), DSS.ActiveCircuit.MaxBusNameLength);
     FSWriteln(F, 'ELEMENT = "' + pElem.dssclassname + '.' + DSSUpperCase(pElem.Name()) + '"');
     for j := 1 to NTerm do
     begin
@@ -331,7 +317,7 @@ begin
         end;
         if j < Nterm then
             FSWriteln(F, '------------');
-        BusName := Pad(StripExtension(pElem.NextBus()), MaxBusNameLength);
+        BusName := Pad(StripExtension(pElem.NextBus()), DSS.ActiveCircuit.MaxBusNameLength);
     end;
 end;
 
@@ -351,7 +337,7 @@ var
 begin
     NCond := pElem.NConds();
 
-    ElemName := Pad(pElem.dssclassname + '.' + DSSUpperCase(pElem.Name()), MaxDeviceNameLength);
+    ElemName := Pad(pElem.dssclassname + '.' + DSSUpperCase(pElem.Name()), DSS.ActiveCircuit.MaxDeviceNameLength);
     for i := 1 to NCond do
     begin
         Node1 := pElem.NodeRef^[i];
@@ -399,8 +385,6 @@ var
 
 begin
     try
-        SetMaxBusNameLength(DSS);
-
         F := TBufferedFileStream.Create(FileNm, fmCreate);
 
         case ShowOptionCode of
@@ -412,7 +396,7 @@ begin
                 else
                     FSWriteln(F, 'SYMMETRICAL COMPONENT VOLTAGES BY BUS (for 3-phase buses)');
                 FSWriteln(F);
-                FSWriteln(F, pad('Bus', MaxBusNameLength), '  Mag:   V1 (kV)    p.u.     V2 (kV)   %V2/V1    V0 (kV)    %V0/V1');
+                FSWriteln(F, pad('Bus', DSS.ActiveCircuit.MaxBusNameLength), '  Mag:   V1 (kV)    p.u.     V2 (kV)   %V2/V1    V0 (kV)    %V0/V1');
                 FSWriteln(F);
                 for i := 1 to DSS.ActiveCircuit.NumBuses do
                     WriteSeqVoltages(DSS, F, i, LL);
@@ -428,9 +412,9 @@ begin
                     FSWriteln(F, 'LINE-GROUND and LINE-LINE VOLTAGES BY BUS & NODE');
                 FSWriteln(F);
                 if LL then
-                    FSWriteln(F, pad('Bus', MaxBusNameLength), ' Node    VLN (kV)   Angle      pu     Base kV ')
+                    FSWriteln(F, pad('Bus', DSS.ActiveCircuit.MaxBusNameLength), ' Node    VLN (kV)   Angle      pu     Base kV ')
                 else
-                    FSWriteln(F, pad('Bus', MaxBusNameLength), ' Node    VLN (kV)   Angle      pu     Base kV    Node-Node   VLL (kV)  Angle      pu');
+                    FSWriteln(F, pad('Bus', DSS.ActiveCircuit.MaxBusNameLength), ' Node    VLN (kV)   Angle      pu     Base kV    Node-Node   VLL (kV)  Angle      pu');
                 FSWriteln(F);
 
                 for i := 1 to DSS.ActiveCircuit.NumBuses do
@@ -445,7 +429,7 @@ begin
                 FSWriteln(F);
                 FSWriteln(F, 'Power Delivery Elements');
                 FSWriteln(F);
-                FSWriteln(F, pad('Bus', MaxBusNameLength), ' (node ref)  Phase    Magnitude, kV (pu)    Angle');
+                FSWriteln(F, pad('Bus', DSS.ActiveCircuit.MaxBusNameLength), ' (node ref)  Phase    Magnitude, kV (pu)    Angle');
                 FSWriteln(F);
 
 
@@ -475,7 +459,7 @@ begin
                 FSWriteln(F);
                 FSWriteln(F, 'Power Conversion Elements');
                 FSWriteln(F);
-                FSWriteln(F, pad('Bus', MaxBusNameLength), ' (node ref)  Phase    Magnitude, kV (pu)    Angle');
+                FSWriteln(F, pad('Bus', DSS.ActiveCircuit.MaxBusNameLength), ' (node ref)  Phase    Magnitude, kV (pu)    Angle');
                 FSWriteln(F);
 
        // PCELEMENTS next
@@ -597,7 +581,7 @@ begin
         Getmem(cBuffer, sizeof(cBuffer^[1]) * Ncond * Nterm);
         pElem.GetCurrents(cBuffer);
         k := 0;
-        FromBus := Pad(StripExtension(pElem.FirstBus()), MaxBusNameLength);
+        FromBus := Pad(StripExtension(pElem.FirstBus()), DSS.ActiveCircuit.MaxBusNameLength);
         FSWriteln(F, 'ELEMENT = ', EncloseQuotes(pElem.FullName()));
         for      j := 1 to NTerm do
         begin
@@ -621,7 +605,7 @@ begin
             end;
             if j < Nterm then
                 FSWriteln(F, '------------');
-            FromBus := Pad(StripExtension(pElem.NextBus()), MaxBusNameLength);
+            FromBus := Pad(StripExtension(pElem.NextBus()), DSS.ActiveCircuit.MaxBusNameLength);
             if (CLASSMASK and pElem.DSSObjType) = AUTOTRANS_ELEMENT then 
                 Inc(k, Ntimes);  // Special case for AutoTrans
         end;
@@ -650,7 +634,6 @@ var
 
 begin
     SetMaxDeviceNameLength(DSS);
-    SetMaxBusNameLength(DSS);
     try
         try
 
@@ -663,7 +646,7 @@ begin
                     FSWriteln(F);
                     FSWriteln(F, 'SYMMETRICAL COMPONENT CURRENTS BY CIRCUIT ELEMENT (first 3 phases)');
                     FSWriteln(F);
-                    FSWriteln(F, Pad('Element', maxDeviceNameLength + 2), ' Term      I1         I2         %I2/I1    I0         %I0/I1   %Normal %Emergency');
+                    FSWriteln(F, Pad('Element', DSS.ActiveCircuit.MaxDeviceNameLength + 2), ' Term      I1         I2         %I2/I1    I0         %I0/I1   %Normal %Emergency');
                     FSWriteln(F);
 
 
@@ -682,7 +665,7 @@ begin
                             begin
                                 GetI0I1I2(I0, I1, I2, Cmax, pElem.Nphases, (j - 1) * Ncond, cBuffer);
                                 with pElem do
-                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(pElem.FullName()), MaxDeviceNameLength + 2), I0, I1, I2, Cmax, 0.0, 0.0, j, DSSObjType);
+                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(pElem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2), I0, I1, I2, Cmax, 0.0, 0.0, j, DSSObjType);
                             end;
                             Freemem(cBuffer);
                         end;
@@ -706,7 +689,7 @@ begin
                             begin
                                 GetI0I1I2(I0, I1, I2, Cmax, pdElem.Nphases, (j - 1) * Ncond, cBuffer);
                                 with pdElem do
-                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(pdElem.FullName()), MaxDeviceNameLength + 2), I0, I1, I2, Cmax, Normamps, Emergamps, j, DSSObjType);
+                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(pdElem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2), I0, I1, I2, Cmax, Normamps, Emergamps, j, DSSObjType);
                             end; {For}
                             Freemem(cBuffer);
                         end;
@@ -729,7 +712,7 @@ begin
                             begin
                                 GetI0I1I2(I0, I1, I2, Cmax, pCelem.Nphases, (j - 1) * Ncond, cBuffer);
                                 with PCElem do
-                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(pcElem.FullName()), MaxDeviceNameLength + 2), I0, I1, I2, Cmax, 0.0, 0.0, j, DSSObjType);
+                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(pcElem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2), I0, I1, I2, Cmax, 0.0, 0.0, j, DSSObjType);
                             end;
                             Freemem(cBuffer);
                         end;
@@ -752,7 +735,7 @@ begin
                             begin
                                 GetI0I1I2(I0, I1, I2, Cmax, pElem.Nphases, (j - 1) * Ncond, cBuffer);
                                 with pElem do
-                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(pElem.FullName()), MaxDeviceNameLength + 2), I0, I1, I2, Cmax, 0.0, 0.0, j, DSSObjType);
+                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(pElem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2), I0, I1, I2, Cmax, 0.0, 0.0, j, DSSObjType);
                             end;
                             Freemem(cBuffer);
                         end;
@@ -772,7 +755,7 @@ begin
                     FSWriteln(F);
                     FSWriteln(F, 'Power Delivery Elements');
                     FSWriteln(F);
-                    FSWriteln(F, Pad('  Bus', MaxBusNameLength), ' Phase    Magnitude, A     Angle      (Real)   +j  (Imag)');
+                    FSWriteln(F, Pad('  Bus', DSS.ActiveCircuit.MaxBusNameLength), ' Phase    Magnitude, A     Angle      (Real)   +j  (Imag)');
                     FSWriteln(F);
 
 
@@ -811,7 +794,7 @@ begin
                     FSWriteln(F);
                     FSWriteln(F, 'Power Conversion Elements');
                     FSWriteln(F);
-                    FSWriteln(F, Pad('  Bus', MaxBusNameLength), ' Phase    Magnitude, A     Angle      (Real)   +j  (Imag)');
+                    FSWriteln(F, Pad('  Bus', DSS.ActiveCircuit.MaxBusNameLength), ' Phase    Magnitude, A     Angle      (Real)   +j  (Imag)');
                     FSWriteln(F);
 
      // PCELEMENTS next
@@ -870,7 +853,6 @@ var
 begin
     c_Buffer := NIL;
     SetMaxDeviceNameLength(DSS);
-    SetMaxBusNameLength(DSS);
 
     try
         F := TBufferedFileStream.Create(FileNm, fmCreate);
@@ -887,9 +869,9 @@ begin
                 FSWriteln(F);
                 case Opt of
                     1:
-                        FSWriteln(F, Pad('Element', MaxDeviceNameLength + 2), ' Term    P1(MW)   Q1(Mvar)       P2         Q2      P0      Q0       P_Norm      Q_Norm     P_Emerg    Q_Emerg');
+                        FSWriteln(F, Pad('Element', DSS.ActiveCircuit.MaxDeviceNameLength + 2), ' Term    P1(MW)   Q1(Mvar)       P2         Q2      P0      Q0       P_Norm      Q_Norm     P_Emerg    Q_Emerg');
                 else
-                    FSWriteln(F, Pad('Element', MaxDeviceNameLength + 2), ' Term    P1(kW)   Q1(kvar)       P2         Q2      P0      Q0       P_Norm      Q_Norm     P_Emerg    Q_Emerg');
+                    FSWriteln(F, Pad('Element', DSS.ActiveCircuit.MaxDeviceNameLength + 2), ' Term    P1(kW)   Q1(kvar)       P2         Q2      P0      Q0       P_Norm      Q_Norm     P_Emerg    Q_Emerg');
                 end;
                 FSWriteln(F);
 
@@ -906,7 +888,7 @@ begin
 
                         for j := 1 to NTerm do
                         begin
-                            FSWrite(F, Pad(EncloseQuotes(p_Elem.FullName()), MaxDeviceNameLength + 2) + Format('%3d', [j]));
+                            FSWrite(F, Pad(EncloseQuotes(p_Elem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2) + Format('%3d', [j]));
                             for i := 1 to min(3, p_Elem.Nphases) do
                             begin
                                 k := (j - 1) * Ncond + i;
@@ -974,7 +956,7 @@ begin
 
                         for j := 1 to NTerm do
                         begin
-                            FSWrite(F, Pad(EncloseQuotes(pdElem.FullName()), MaxDeviceNameLength + 2) + Format('%3d', [j]));
+                            FSWrite(F, Pad(EncloseQuotes(pdElem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2) + Format('%3d', [j]));
                             for i := 1 to Min(3, pdElem.Nphases) do
                             begin
                                 k := (j - 1) * Ncond + i;
@@ -1056,7 +1038,7 @@ begin
 
                         for j := 1 to NTerm do
                         begin
-                            FSWrite(F, Pad(EncloseQuotes(pCElem.FullName()), MaxDeviceNameLength + 2) + Format('%3d', [j]));
+                            FSWrite(F, Pad(EncloseQuotes(pCElem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2) + Format('%3d', [j]));
                             for i := 1 to min(3, pcElem.Nphases) do
                             begin
                                 k := (j - 1) * Ncond + i;
@@ -1126,9 +1108,9 @@ begin
                 FSWriteln(F);
                 case Opt of
                     1:
-                        FSWriteln(F, Pad('  Bus', MaxBusNameLength), ' Phase     MW     +j   Mvar         MVA         PF');
+                        FSWriteln(F, Pad('  Bus', DSS.ActiveCircuit.MaxBusNameLength), ' Phase     MW     +j   Mvar         MVA         PF');
                 else
-                    FSWriteln(F, Pad('  Bus', MaxBusNameLength), ' Phase     kW     +j   kvar         kVA         PF');
+                    FSWriteln(F, Pad('  Bus', DSS.ActiveCircuit.MaxBusNameLength), ' Phase     kW     +j   kvar         kVA         PF');
                 end;
                 FSWriteln(F);
 
@@ -1144,7 +1126,7 @@ begin
                         Nterm := p_Elem.NTerms();
                         p_Elem.GetCurrents(c_Buffer);
                         k := 0;
-                        FromBus := Pad(StripExtension(p_Elem.FirstBus()), MaxBusNameLength);
+                        FromBus := Pad(StripExtension(p_Elem.FirstBus()), DSS.ActiveCircuit.MaxBusNameLength);
                         FSWriteln(F, 'ELEMENT = ', EncloseQuotes(P_Elem.FullName()));
                         for j := 1 to NTerm do
                         begin
@@ -1165,9 +1147,9 @@ begin
                                 ));
                                 FSWriteln(F, Format('   %8.1f     %8.4f', [Cabs(S) / 1000.0, PowerFactor(S)]));
                             end;
-                            FSWrite(F, Format('%s%8.1f +j %8.1f', [Paddots('   TERMINAL TOTAL', MaxBusNameLength + 10), Saccum.re / 1000.0, Saccum.im / 1000.0]));
+                            FSWrite(F, Format('%s%8.1f +j %8.1f', [Paddots('   TERMINAL TOTAL', DSS.ActiveCircuit.MaxBusNameLength + 10), Saccum.re / 1000.0, Saccum.im / 1000.0]));
                             FSWriteln(F, Format('   %8.1f     %8.4f', [Cabs(Saccum) / 1000.0, PowerFactor(Saccum)]));
-                            FromBus := Pad(StripExtension(p_Elem.NextBus()), MaxBusNameLength);
+                            FromBus := Pad(StripExtension(p_Elem.NextBus()), DSS.ActiveCircuit.MaxBusNameLength);
                         end;
                         FSWriteln(F);
                     end;
@@ -1185,7 +1167,7 @@ begin
                         Nterm := p_Elem.NTerms();
                         p_Elem.GetCurrents(c_Buffer);
                         k := 0;
-                        FromBus := Pad(StripExtension(p_Elem.FirstBus()), MaxBusNameLength);
+                        FromBus := Pad(StripExtension(p_Elem.FirstBus()), DSS.ActiveCircuit.MaxBusNameLength);
                         FSWriteln(F, 'ELEMENT = ', EncloseQuotes(p_elem.FullName()));
 
                         if (CLASSMASK and P_Elem.DSSObjType) = AUTOTRANS_ELEMENT then
@@ -1215,13 +1197,13 @@ begin
                             WriteStr(sout, '   ', Cabs(S) / 1000.0: 8: 1, '     ', PowerFactor(S): 8: 4);
                             FSWriteln(F, sout);
 
-                            WriteStr(sout, Paddots('   TERMINAL TOTAL', MaxBusNameLength + 10), Saccum.re / 1000.0: 8: 1, ' +j ', Saccum.im / 1000.0: 8: 1);
+                            WriteStr(sout, Paddots('   TERMINAL TOTAL', DSS.ActiveCircuit.MaxBusNameLength + 10), Saccum.re / 1000.0: 8: 1, ' +j ', Saccum.im / 1000.0: 8: 1);
                             FSWrite(F, sout);
 
                             WriteStr(sout, '   ', Cabs(Saccum) / 1000.0: 8: 1, '     ', PowerFactor(Saccum): 8: 4);
                             FSWriteln(F, sout);
 
-                            FromBus := Pad(StripExtension(p_Elem.NextBus()), MaxBusNameLength);
+                            FromBus := Pad(StripExtension(p_Elem.NextBus()), DSS.ActiveCircuit.MaxBusNameLength);
                         end
                         else
                         for j := 1 to NTerm do
@@ -1243,11 +1225,11 @@ begin
                                 WriteStr(sout, '   ', Cabs(S) / 1000.0: 8: 1, '     ', PowerFactor(S): 8: 4);
                                 FSWriteln(F, sout);
                             end;
-                            WriteStr(sout, Paddots('   TERMINAL TOTAL', MaxBusNameLength + 10), Saccum.re / 1000.0: 8: 1, ' +j ', Saccum.im / 1000.0: 8: 1);
+                            WriteStr(sout, Paddots('   TERMINAL TOTAL', DSS.ActiveCircuit.MaxBusNameLength + 10), Saccum.re / 1000.0: 8: 1, ' +j ', Saccum.im / 1000.0: 8: 1);
                             FSWrite(F, sout);
                             WriteStr(sout, '   ', Cabs(Saccum) / 1000.0: 8: 1, '     ', PowerFactor(Saccum): 8: 4);
                             FSWriteln(F, sout);
-                            FromBus := Pad(StripExtension(p_Elem.NextBus()), MaxBusNameLength);
+                            FromBus := Pad(StripExtension(p_Elem.NextBus()), DSS.ActiveCircuit.MaxBusNameLength);
                         end;
                         FSWriteln(F);
                         if (CLASSMASK and P_Elem.DSSObjType) = AUTOTRANS_ELEMENT then 
@@ -1262,9 +1244,9 @@ begin
                 FSWriteln(F);
                 case Opt of
                     1:
-                        FSWriteln(F, Pad('  Bus', MaxBusNameLength), ' Phase     MW   +j  Mvar         MVA         PF');
+                        FSWriteln(F, Pad('  Bus', DSS.ActiveCircuit.MaxBusNameLength), ' Phase     MW   +j  Mvar         MVA         PF');
                 else
-                    FSWriteln(F, Pad('  Bus', MaxBusNameLength), ' Phase     kW   +j  kvar         kVA         PF');
+                    FSWriteln(F, Pad('  Bus', DSS.ActiveCircuit.MaxBusNameLength), ' Phase     kW   +j  kvar         kVA         PF');
                 end;
                 FSWriteln(F);
 
@@ -1279,7 +1261,7 @@ begin
                         Nterm := p_Elem.NTerms();
                         p_Elem.GetCurrents(c_Buffer);
                         k := 0;
-                        FromBus := Pad(StripExtension(p_Elem.FirstBus()), MaxBusNameLength);
+                        FromBus := Pad(StripExtension(p_Elem.FirstBus()), DSS.ActiveCircuit.MaxBusNameLength);
                         FSWriteln(F, 'ELEMENT = ', EncloseQuotes(P_Elem.FullName()));
                         for j := 1 to NTerm do
                         begin
@@ -1300,11 +1282,11 @@ begin
                                 WriteStr(sout, '   ', Cabs(S) / 1000.0: 8: 1, '     ', PowerFactor(S): 8: 4);
                                 FSWriteln(F, sout);
                             end;
-                            WriteStr(sout, Paddots('  TERMINAL TOTAL ', MaxBusNameLength + 10), Saccum.re / 1000.0: 8: 1, ' +j ', Saccum.im / 1000.0: 8: 1);
+                            WriteStr(sout, Paddots('  TERMINAL TOTAL ', DSS.ActiveCircuit.MaxBusNameLength + 10), Saccum.re / 1000.0: 8: 1, ' +j ', Saccum.im / 1000.0: 8: 1);
                             FSWrite(F, sout);
                             WriteStr(sout, '   ', Cabs(Saccum) / 1000.0: 8: 1, '     ', PowerFactor(Saccum): 8: 4);
                             FSWriteln(F, sout);
-                            FromBus := Pad(StripExtension(p_Elem.NextBus()), MaxBusNameLength);
+                            FromBus := Pad(StripExtension(p_Elem.NextBus()), DSS.ActiveCircuit.MaxBusNameLength);
                         end;
                         FSWriteln(F);
                     end;
@@ -1373,7 +1355,7 @@ begin
 
         NCond := cktElem.NConds();
         cktElem.GetCurrents(c_Buffer);
-        FSWrite(F, Pad(EncloseQuotes(cktElem.FullName()), MaxDeviceNameLength + 2) + IntToStr(j));
+        FSWrite(F, Pad(EncloseQuotes(cktElem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2) + IntToStr(j));
         for i := 1 to Min(cktElem.Nphases, 3) do
         begin
             k := (j - 1) * Ncond + i;
@@ -1461,7 +1443,7 @@ begin
         NCond := CktElem.NConds();
         CktElem.GetCurrents(c_Buffer);
         FromBus := Pad(StripExtension(CktElem.GetBus(jTerm)), 12);
-        FSWriteln(F, 'ELEMENT = ', Pad(EncloseQuotes(cktElem.FullName()), MaxDeviceNameLength + 2));
+        FSWriteln(F, 'ELEMENT = ', Pad(EncloseQuotes(cktElem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2));
 
         Saccum := CZERO;
         for i := 1 to NCond do
@@ -1564,7 +1546,7 @@ begin
                             begin
                                 GetI0I1I2(I0, I1, I2, Cmax, p_elem.NPhases(), (j - 1) * Ncond, c_Buffer);
                                 with p_elem do
-                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(p_Elem.FullName()), MaxDeviceNameLength + 2), I0, I1, I2, Cmax, 0.0, 0.0, j, DSSObjType);
+                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(p_Elem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2), I0, I1, I2, Cmax, 0.0, 0.0, j, DSSObjType);
                             end;
 
                         end;
@@ -1587,7 +1569,7 @@ begin
                             begin
                                 GetI0I1I2(I0, I1, I2, Cmax, pdElem.Nphases, (j - 1) * Ncond, c_Buffer);
                                 with pdElem do
-                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(pdElem.FullName()), MaxDeviceNameLength + 2), I0, I1, I2, Cmax, 0.0, 0.0, j, DSSObjType);
+                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(pdElem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2), I0, I1, I2, Cmax, 0.0, 0.0, j, DSSObjType);
                             end;
                         end;
                     pdElem := DSS.ActiveCircuit.PDElements.Next;
@@ -1608,7 +1590,7 @@ begin
                             begin
                                 GetI0I1I2(I0, I1, I2, Cmax, PCElem.Nphases, (j - 1) * Ncond, c_Buffer);
                                 with PCElem do
-                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(PCelem.FullName()), MaxDeviceNameLength + 2), I0, I1, I2, Cmax, 0.0, 0.0, j, DSSObjType);
+                                    WriteSeqCurrents(F, Paddots(EncloseQuotes(PCelem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2), I0, I1, I2, Cmax, 0.0, 0.0, j, DSSObjType);
                             end;
                         end;
                     PCElem := DSS.ActiveCircuit.PCElements.Next;
@@ -1861,8 +1843,6 @@ var
     // Vpolar: Polar;
     // Ipolar: Polar;
 begin
-    SetMaxBusNameLength(DSS);
-
     try
 
         F := TBufferedFileStream.Create(FileNm, fmCreate);
@@ -1877,14 +1857,14 @@ begin
                 FSWriteln(F);
                 FSWriteln(F, 'ALL-Node Fault Currents');
                 FSWriteln(F);
-                WriteStr(sout, Pad('Bus', MaxBusNameLength), 'Node', Pad(' ', 12), 'Amps', Pad(' ', 3), 'X/R ', 'Node', Pad(' ', 12), 'Amps', Pad(' ', 3), 'X/R ', 'Node', Pad(' ', 12), 'Amps', Pad(' ', 3), 'X/R ...');
+                WriteStr(sout, Pad('Bus', DSS.ActiveCircuit.MaxBusNameLength), 'Node', Pad(' ', 12), 'Amps', Pad(' ', 3), 'X/R ', 'Node', Pad(' ', 12), 'Amps', Pad(' ', 3), 'X/R ', 'Node', Pad(' ', 12), 'Amps', Pad(' ', 3), 'X/R ...');
                 FSWriteln(F, sout);
                 FSWriteln(F);
                 for iBus := 1 to NumBuses do
                     // Bus Norton Equivalent Current, Isc has been previously computed
                     with Buses^[iBus] do
                     begin
-                        WriteStr(sout, Pad(EncloseQuotes(DSSUpperCase(BusList.NameOfIndex(iBus))) + ' ', MaxBusNameLength + 2));
+                        WriteStr(sout, Pad(EncloseQuotes(DSSUpperCase(BusList.NameOfIndex(iBus))) + ' ', DSS.ActiveCircuit.MaxBusNameLength + 2));
                         FSWrite(F, sout);
                         for i := 1 to numNodesThisBus do
                         begin
@@ -1916,7 +1896,7 @@ begin
                 FSWriteln(F, 'ONE-Node to ground Faults');
                 FSWriteln(F);
                 FSWriteln(F, '                                      pu Node Voltages (L-N Volts if no base)');
-                FSWriteln(F, Pad('Bus', MaxBusNameLength), '   Node  Amps         Node 1     Node 2     Node 3    ...');
+                FSWriteln(F, Pad('Bus', DSS.ActiveCircuit.MaxBusNameLength), '   Node  Amps         Node 1     Node 2     Node 3    ...');
                 FSWriteln(F);
 
                 // Solve for Fault Injection Currents
@@ -1931,7 +1911,7 @@ begin
                         begin
                             IFault := VBus[iphs] / Zsc.GetElement(iphs, iphs);
 
-                            S := Format('%s %4u %12.0f ', [Pad(EncloseQuotes(DSSUpperCase(BusList.NameOfIndex(iBus))), MaxBusNameLength + 2), GetNum(iphs), Cabs(Ifault)]);
+                            S := Format('%s %4u %12.0f ', [Pad(EncloseQuotes(DSSUpperCase(BusList.NameOfIndex(iBus))), DSS.ActiveCircuit.MaxBusNameLength + 2), GetNum(iphs), Cabs(Ifault)]);
                             FSWrite(F, S, '   ');
                             for i := 1 to numNodesThisBus do
                             begin
@@ -1990,7 +1970,7 @@ begin
                                 YFault.Invert;
                                 YFault.MvMult(VFault, BusCurrent);  // Gets voltage appearing at fault
 
-                                WriteStr(sout, Pad(EncloseQuotes(DSSUpperCase(BusList.NameOfIndex(iBus))), MaxBusNameLength + 2), GetNum(Iphs): 4, GetNum(iphs2): 4, Cabs((VFault^[iphs] - VFault^[iphs2]) * GFault): 12: 0, '   ');
+                                WriteStr(sout, Pad(EncloseQuotes(DSSUpperCase(BusList.NameOfIndex(iBus))), DSS.ActiveCircuit.MaxBusNameLength + 2), GetNum(Iphs): 4, GetNum(iphs2): 4, Cabs((VFault^[iphs] - VFault^[iphs2]) * GFault): 12: 0, '   ');
                                 FSWrite(F, sout);
 
                                 for i := 1 to numNodesThisBus do
@@ -2036,12 +2016,12 @@ var
     BusName: String;
 begin
     Nterm := pElem.NTerms();
-    BusName := Pad(StripExtension(pElem.FirstBus()), MaxBusNameLength);
-    FSWrite(F, Pad(EncloseQuotes(pElem.FullName()), MaxDeviceNameLength + 2), ' ');
+    BusName := Pad(StripExtension(pElem.FirstBus()), pElem.DSS.ActiveCircuit.MaxBusNameLength);
+    FSWrite(F, Pad(EncloseQuotes(pElem.FullName()), pElem.DSS.ActiveCircuit.MaxDeviceNameLength + 2), ' ');
     for j := 1 to NTerm do
     begin
         FSWrite(F, DSSUpperCase(Busname), ' ');
-        BusName := Pad(StripExtension(pElem.NextBus()), MaxBusNameLength);
+        BusName := Pad(StripExtension(pElem.NextBus()), pElem.DSS.ActiveCircuit.MaxBusNameLength);
     end;
     FSWriteln(F);
 end;
@@ -2059,7 +2039,6 @@ var
     pElem: TDSSCktElement;
 
 begin
-    SetMaxBusNameLength(DSS);
     SetMaxDeviceNameLength(DSS);
 
     try
@@ -2110,7 +2089,7 @@ begin
             FSWriteln(F);
             FSWriteln(F, 'Power Delivery Elements');
             FSWriteln(F);
-            FSWriteln(F, Pad('Element', MaxDeviceNameLength + 2) + Pad(' Bus1', MaxBusNameLength) + Pad(' Bus2', MaxBusNameLength) + Pad(' Bus3', MaxBusNameLength) + ' ...');
+            FSWriteln(F, Pad('Element', DSS.ActiveCircuit.MaxDeviceNameLength + 2) + Pad(' Bus1', DSS.ActiveCircuit.MaxBusNameLength) + Pad(' Bus2', DSS.ActiveCircuit.MaxBusNameLength) + Pad(' Bus3', DSS.ActiveCircuit.MaxBusNameLength) + ' ...');
             FSWriteln(F);
 
 
@@ -2119,7 +2098,7 @@ begin
             FSWriteln(Fdisabled);
             FSWriteln(Fdisabled, 'DISABLED Power Delivery Elements');
             FSWriteln(Fdisabled);
-            FSWriteln(Fdisabled, Pad('DISABLED Element', MaxDeviceNameLength + 2) + Pad(' Bus1', MaxBusNameLength) + Pad(' Bus2', MaxBusNameLength) + Pad(' Bus3', MaxBusNameLength) + ' ...');
+            FSWriteln(Fdisabled, Pad('DISABLED Element', DSS.ActiveCircuit.MaxDeviceNameLength + 2) + Pad(' Bus1', DSS.ActiveCircuit.MaxBusNameLength) + Pad(' Bus2', DSS.ActiveCircuit.MaxBusNameLength) + Pad(' Bus3', DSS.ActiveCircuit.MaxBusNameLength) + ' ...');
             FSWriteln(Fdisabled);
 
      // PDELEMENTS first
@@ -2141,13 +2120,13 @@ begin
             FSWriteln(F);
             FSWriteln(F, 'Power Conversion Elements');
             FSWriteln(F);
-            FSWriteln(F, Pad('Element', MaxDeviceNameLength + 2) + Pad(' Bus1', MaxBusNameLength) + Pad(' Bus2', MaxBusNameLength) + Pad(' Bus3', MaxBusNameLength) + ' ...');
+            FSWriteln(F, Pad('Element', DSS.ActiveCircuit.MaxDeviceNameLength + 2) + Pad(' Bus1', DSS.ActiveCircuit.MaxBusNameLength) + Pad(' Bus2', DSS.ActiveCircuit.MaxBusNameLength) + Pad(' Bus3', DSS.ActiveCircuit.MaxBusNameLength) + ' ...');
             FSWriteln(F);
 
             FSWriteln(Fdisabled);
             FSWriteln(Fdisabled, 'DISABLED Power Conversion Elements');
             FSWriteln(Fdisabled);
-            FSWriteln(Fdisabled, Pad('DISABLED Element', MaxDeviceNameLength + 2) + Pad(' Bus1', MaxBusNameLength) + Pad(' Bus2', MaxBusNameLength) + Pad(' Bus3', MaxBusNameLength) + ' ...');
+            FSWriteln(Fdisabled, Pad('DISABLED Element', DSS.ActiveCircuit.MaxDeviceNameLength + 2) + Pad(' Bus1', DSS.ActiveCircuit.MaxBusNameLength) + Pad(' Bus2', DSS.ActiveCircuit.MaxBusNameLength) + Pad(' Bus3', DSS.ActiveCircuit.MaxBusNameLength) + ' ...');
             FSWriteln(Fdisabled);
 
      // PCELEMENTS next
@@ -2191,24 +2170,24 @@ var
     F: TFileStream = nil;
     i, j: Integer;
     pBus: TDSSBus;
-
+    maxBNameLen: Integer;
 begin
     try
-        SetMaxBusNameLength(DSS);
-        Inc(MaxBusNameLength, 2);
+        maxBNameLen := DSS.ActiveCircuit.MaxBusNameLength + 2;
+
         F := TBufferedFileStream.Create(FileNm, fmCreate);
 
         FSWriteln(F);
         FSWriteln(F, 'BUSES AND NODES IN ACTIVE CIRCUIT: ' + DSS.ActiveCircuit.Name());
         FSWriteln(F);
-        FSWriteln(F, Pad('     ', MaxBusNameLength), '                         Coord                                 Number of     Nodes');
-        FSWriteln(F, Pad('  Bus', MaxBusNameLength), '    Base kV             (x, y)                      Keep?       Nodes        connected ...');
+        FSWriteln(F, Pad('     ', maxBNameLen), '                         Coord                                 Number of     Nodes');
+        FSWriteln(F, Pad('  Bus', maxBNameLen), '    Base kV             (x, y)                      Keep?       Nodes        connected ...');
         FSWriteln(F);
         with DSS.ActiveCircuit do
         begin
             for i := 1 to NumBuses do
             begin
-                FSWrite(F, Pad(EncloseQuotes(BusList.NameOfIndex(i)), MaxBusNameLength) + ' ');
+                FSWrite(F, Pad(EncloseQuotes(BusList.NameOfIndex(i)), maxBNameLen) + ' ');
                 pBus := Buses^[i];
                 if pBus.kVBase > 0.0 then
                     FSWrite(F, Format('%7.3f', [pBus.kVbase * SQRT3]))
@@ -2586,7 +2565,7 @@ begin
                         if (iNormal > 0.0) or (iEmerg > 0.0) then
                             if (CMax > pdElem.NormAmps) or (Cmax > pdElem.EmergAmps) then
                             begin
-                                FSWrite(F, Pad(EncloseQuotes(pdElem.FullName()), MaxDeviceNameLength + 2));
+                                FSWrite(F, Pad(EncloseQuotes(pdElem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2));
                                 FSWrite(F, Format('%3d%8.1f', [j, I1]));
                                 if iNormal > 0.0 then
                                     FSWrite(F, Format('%8.2f', [Cmax - iNormal]))
@@ -2743,7 +2722,7 @@ begin
                 if (CLASSMASK and pdElem.DSSObjType) = LINE_ELEMENT then
                     LineLosses += kLosses;
 
-                FSWrite(F, Pad(EncloseQuotes(pdElem.FullName()), MaxDeviceNameLength + 2));
+                FSWrite(F, Pad(EncloseQuotes(pdElem.FullName()), DSS.ActiveCircuit.MaxDeviceNameLength + 2));
                 FSWrite(F, Format('%10.5f, ', [kLosses.re]));
                 if (TermPower.re <> 0.0) and (kLosses.re > 0.0009) then
                     FSWrite(F, Format('%8.2f', [(kLosses.re / Abs(TermPower.re) * 100.0)]))
@@ -3614,6 +3593,8 @@ var
     pctError: String;
     dTemp: Double;
 
+    maxBNameLen: Integer;
+
 begin
     MaxNodeCurrent := NIL;
     try
@@ -3670,13 +3651,12 @@ begin
 
         // Now write report
 
-            SetMaxBusNameLength(DSS);
-            MaxBusNameLength := MaxBusNameLength + 2;
+            maxBNameLen := DSS.ActiveCircuit.MaxBusNameLength + 2;
             FSWriteln(F);
             FSWriteln(F, 'Node Current Mismatch Report');
             FSWriteln(F);
             FSWriteln(F);
-            FSWriteln(F, pad('Bus,', MaxBusNameLength), ' Node, "Current Sum (A)", "%error", "Max Current (A)"');
+            FSWriteln(F, pad('Bus,', maxBNameLen), ' Node, "Current Sum (A)", "%error", "Max Current (A)"');
 
           // Ground Bus
             nref := 0;
@@ -3685,7 +3665,7 @@ begin
                 pctError := Format('%10.1f', [0.0])
             else
                 pctError := Format('%10.6f', [dTemp / MaxNodeCurrent^[nRef] * 100.0]);
-            BName := Pad('"System Ground"', MaxBusNameLength);
+            BName := Pad('"System Ground"', maxBNameLen);
             FSWriteln(F, Format('%s, %2d, %10.5f,       %s, %10.5f', [Bname, nref, dTemp, pctError, MaxNodeCurrent^[nRef]]));
 
 
@@ -3700,9 +3680,9 @@ begin
                     else
                         pctError := Format('%10.6f', [dTemp / MaxNodeCurrent^[nRef] * 100.0]);
                     if j = 1 then
-                        Bname := Paddots(EncloseQuotes(BusList.NameOfIndex(i)), MaxBusNameLength)
+                        Bname := Paddots(EncloseQuotes(BusList.NameOfIndex(i)), maxBNameLen)
                     else
-                        BName := Pad('"   -"', MaxBusNameLength);
+                        BName := Pad('"   -"', maxBNameLen);
                     FSWriteln(F, Format('%s, %2d, %10.5f,       %s, %10.5f', [Bname, Buses^[i].GetNum(j), dTemp, pctError, MaxNodeCurrent^[nRef]]));
                 end;
             end;
@@ -3840,7 +3820,7 @@ begin
         FSWriteln(F);
         FSWriteln(F, 'Source Elements');
         FSWriteln(F);
-        FSWriteln(F, pad('Element,', MaxDeviceNameLength), ' Conductor,     Volts,   Percent,           kVBase,  Angle');
+        FSWriteln(F, pad('Element,', DSS.ActiveCircuit.MaxDeviceNameLength), ' Conductor,     Volts,   Percent,           kVBase,  Angle');
         FSWriteln(F);
 
 
@@ -3860,7 +3840,7 @@ begin
         FSWriteln(F);
         FSWriteln(F, 'Power Delivery Elements');
         FSWriteln(F);
-        FSWriteln(F, pad('Element,', MaxDeviceNameLength), ' Conductor,     Volts,   Percent,           kVBase,  Angle');
+        FSWriteln(F, pad('Element,', DSS.ActiveCircuit.MaxDeviceNameLength), ' Conductor,     Volts,   Percent,           kVBase,  Angle');
         FSWriteln(F);
 
 
@@ -3881,7 +3861,7 @@ begin
         FSWriteln(F);
         FSWriteln(F, 'Power Conversion Elements');
         FSWriteln(F);
-        FSWriteln(F, pad('Element,', MaxDeviceNameLength), ' Conductor,     Volts,   Percent,           kVBase,  Angle');
+        FSWriteln(F, pad('Element,', DSS.ActiveCircuit.MaxDeviceNameLength), ' Conductor,     Volts,   Percent,           kVBase,  Angle');
         FSWriteln(F);
 
          // PCELEMENTS next
@@ -4006,10 +3986,5 @@ begin
         DSS.ParserVars.Add('@lastshowfile', FileNm);
     end;
 end;
-
-initialization
-
-    MaxDeviceNameLength := 30;
-    MaxBusNameLength := 12;
 
 end.
