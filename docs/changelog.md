@@ -19,7 +19,7 @@
 
 ## Version 0.15.0
 
-*not released*
+*not released, several beta versions available*
 
 **The AltDSS/DSS C-API repository now hosts several subprojects:**
 
@@ -38,10 +38,6 @@ New features from EPRI's OpenDSS **that have not been ported yet** to AltDSS are
 
 - Conditional `BatchEdit` (SVN r4106).
 - `pyControl` has not been ported yet. The relevant commands are already ported, though, only the component and related code are missing. There will be related code in a future release.
-- The overall recent changes in `Recloser`, `Relay`, and `SwtControl` were not ported.
-    - The changes are extensive and effectively break backwards compatibility, which we will avoid for a few months. Most likely, a compatibility toggle or another mechanism will be implemented to allow loading existing files without changes in behavior, since it is not possible to map all old DSS scripts to the new versions of the components.
-    - To check what has changed, it is easier to compare the code from SVN r4079 to r4116. For convenience, here's a link to our SVN mirror, especifically the comparison through the reformatted branch: https://github.com/dss-extensions/opendss-svn-mirror/compare/r4079-fmt...r4116-fmt -- the missing changes are in all files related to these three components (e.g. for Recloser, `Recloser.pas` and `ImplRecloser.pas`).
-    - Since there are API changes, neither our Oddie wrapper nor our COM DLL correctly work with new OpenDSS v11 yet.
 
 It is important to note that, for several years, some new features from EPRI's codebase need to be reimplemented from scratch for a few reasons, mainly the evolving architecture on AltDSS.
 
@@ -122,18 +118,21 @@ It is important to note that, for several years, some new features from EPRI's c
         - LineGeometry: `Conductors`
         - CNData: `SemiconLayer`
 
+    - Updates to `Fuse`, `Recloser`, `Relay`, and `SwtControl`, released on EPRI's OpenDSS version 11.0.0.1. Since these can break compatibility, for the time being, they are enabled only when the new `FutureFeatures` compatibility flag is enabled.
+
 - Compatibility flags: 
     - `InvControl9611` is not required to match current versions of EPRI's OpenDSS (i.e., it was confirmed as a bug). The flag effects are available but they will be removed in a future release.
     - Add `InvControlDeltaV` flag. A bug was found with how the voltage change across iterations was tracked for some configurations; this flag enables the previous behavior, which matches the current and most previous versions of OpenDSS in the past 9 or so years.
-    - **New:** Add `MonitorHeader` flag. This flag instructs the monitor objects to keep some extra spaces and trailing comma in the monitor headers, affecting both the exported CSVs and the `Header` function/property in the Monitors API.
-    - **New:** Add `PermissiveProperties` flag. The engine now generates errors in a few situations which can typically hide other issues:
+    - **New:** `MonitorHeader` flag. This flag instructs the monitor objects to keep some extra spaces and trailing comma in the monitor headers, affecting both the exported CSVs and the `Header` function/property in the Monitors API.
+    - **New:** `PermissiveProperties` flag. The engine now generates errors in a few situations which can typically hide other issues:
         - If the user tries to set a read-only DSS property. Set this flag to restore the previous behavior behavior (ignore the action).
         - If the provided number of items is different than the expected for array properties (through DSS scripts or the Text interface). Set this flag to restore the previous behavior behavior (copy only what's required).
         - If the user tries to set zero to some essential DSS properties that would result in NaN values or other severe errors in the solver. In EPRI's OpenDSS v10.2.0.1, these zero values are now replaced with `1e-8`. Depending on the use case, this value may or may not be OK. Set this flag to follow the new behavior, replacing zero with `1e-8` like in OpenDSS v10.2.0.1.
         - Also related to zero values, some properties in the Transformer and AutoTrans objects, since 2016 (r1496), automatically replaced zero values with default values. To restore that behavior, set this flag.
-    - **New:** Add `DontResetYPrimInvalid` flag. Previously, the upstream OpenDSS and our implementation did not reset the YPrim flag for all components. This results in a lot of extra updates when anything in the circuit changed, basically invalidating our incremental (system) Y matrix proposal. AltDSS/DSS C-API used to have a setting to force clearing the flags in order to make incremental Y matrix updates possible, including refactorization through KLU. Since the upstream OpenDSS now clears the YPrim flag as intended, we do not need a flag here anymore (i.e., it does not have any effect anymore). On the other hand, it is important
-    to note that some circuits have a slightly different convergence pattern, which may surprise users at first. For the time being, we added this new `DontResetYPrimInvalid` compatibility flag to restore the original behavior of previous versions. This will probably be removed in a future release, but it can be used to investigate and isolate other potential issues users find when upgrading the software.
-    - **New:** Add `LegacySMARTDS` flag. This flags adds some workarounds to try to load legacy [SMART-DS](https://data.openei.org/submissions/2981) files. SMART-DS was developed for an older version of the DSS engine. Since then, some models were updated and that broke compatibility with the scripts from the dataset. On DSS-Extensions, we kept a custom `LegacyModels` flag to toggle the old models, but that was also removed after a few years. If a scenario fails to load, please report and we will try to handle it. Note that saving the loaded circuit should update it to the current version.
+    - **New:** `LegacySMARTDS` flag. This flags adds some workarounds to try to load legacy [SMART-DS](https://data.openei.org/submissions/2981) files. SMART-DS was developed for an older version of the DSS engine. Since then, some models were updated and that broke compatibility with the scripts from the dataset. On DSS-Extensions, we kept a custom `LegacyModels` flag to toggle the old models, but that was also removed after a few years. If a scenario fails to load, please report and we will try to handle it. Note that saving the loaded circuit should update it to the current version.
+    - **New:** `StatefulCurves` flag. This currently affects `XYCurves`, allowing it to track the last accessed value, as was done in previous versions of the AltDSS engine (and at the time of writing, all versions of EPRI's OpenDSS). The tracking behavior had an unintended side-effect of resulting in different Y values for repeated calls of the same X value, for example. As such, the tracking was disabled by default, and this compatibility flag was left to allow users to restore the previous behavior. An illustrative example will be prepared for discussion on further potential adjustments of the behavior on XYCurves. *Do not use this when using `ShareGeneral` with XYCurves.* If this flag is set and you wish to use `ShareGeneral` to reuse general DSS objects, you can still share other data but redefine the XYCurves in each context.
+    - **New:** `LegacyLineModel` flag. Starting in AltDSS/DSS C-API v0.15.0, this flag was added to allow using the previous, legacy line model from OpenDSS. This currently affects a single constant in the Carson earth model (Simple Carson, not the Full Carson variation). Since the default model in OpenDSS is Deri, it should not affect many users. This is still left as an option for users to be able to reproduce older results, although the change is not very significant, typically less than 1e-4 on a line's X matrix. For reference, the constant was changed in EPRI's OpenDSS v10.1.0.1, in SVN revision 3825.
+    - **New:** `FutureFeatures` flag. Use this flag to toggle upcoming future models and features, including changing and enabling/disabling some parts of the API. **Most features are activated after the next `Clear` command.** For AltDSS/DSS C-API v0.15, these include changes to `Fuse`, `SwtControl`, `Recloser` and `Relay`. Simulation and data model updates were included in EPRI's OpenDSS version 11.0.0.1 that break backwards compatibility and change component behavior. Since it might be too early to force the changes, this flag is currently used. In a later release, the new models should become the default models, while the legacy models might stay behind another flag. In future releases of AltDSS, this flag could be used to toggle other upcoming, not yet fully tested or validated by the team on DSS-Extensions.
 
 **In progress:**
 

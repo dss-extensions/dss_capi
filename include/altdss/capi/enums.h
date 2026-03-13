@@ -583,7 +583,6 @@ extern "C" {
             to be able to reproduce older results, although the change is not very significant, typically less than 1e-4 on a line's X matrix.
 
             For reference, the constant was changed in EPRI's OpenDSS v10.1.0.1, in SVN revision 3825.
-            The constant was changed in EPRI's OpenDSS v10.1.0.1, in SVN revision 3825.
         */
 
         DSSCompatFlags_FutureFeatures = 0x00004000 /*!<
