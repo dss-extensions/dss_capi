@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: (C) 2024-2026 Paulo Meira & contributors to DSS-Extensions
-// SPDX-License-Identifier: LGPL-3.0-only
+// SPDX-License-Identifier: LGPL-3.0-or-later
 // 
 // COM_Relays.cpp : Implementation of CRelays
 
