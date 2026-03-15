@@ -24,7 +24,7 @@ TYPE
          FRecorderFile:String;
          RecorderFile: TFileStream;
          compatFlagsLastClear: LongWord;
-
+ 
          function Get_Command(): String;
          
      public
@@ -40,6 +40,10 @@ TYPE
          PlotCommands: TCommandList;
          ShowCommands: TCommandList;
          ExportCommands: TCommandList;
+
+         cond_arguments: ArrayOfString;
+         cond_operators: ArrayOfString;
+         cond_logic_ops: ArrayOfInteger;
 
          constructor Create(dssContext: TDSSContext);
          destructor  Destroy; override;
@@ -143,6 +147,10 @@ begin
 
      FRecorderOn := FALSE;
      FrecorderFile := '';
+
+     cond_arguments := nil;
+     cond_operators := nil;
+     cond_logic_ops := nil;
 end;
 
 destructor TExecutive.Destroy;

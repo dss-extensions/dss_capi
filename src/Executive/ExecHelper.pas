@@ -24,6 +24,8 @@ type
     PUBLIC
         function DoNewCmd(): Integer;
         function DoEditCmd(): Integer;
+        function DoEvalConditionals(): Integer;
+        function DoCheckConditionals(): Integer;
         function DoBatchEditCmd(): Integer;
         function DoSelectCmd(): Integer;
         function DoMoreCmd(): Integer;
@@ -287,55 +289,347 @@ begin
     end;
 end;
 
+function DoLocalizeOp_Index(operation: String): Integer;
+// Returns an integer signaling the given operation, this number can be used 
+// to determine the comparison to be performed by the caller between 2 magnitudes.
+// If the operation is not identified, it will return -1.
+var
+    i: Integer;
+const
+    operators: array[0..5] of String = ('>', '<', '>=', '<=', '=', '!=');
+begin
+    Result := -1;
+    for i := Low(operators) to High(operators) do
+    begin
+        if operation = operators[i] then
+        begin
+            Result := i;
+            break;
+        end;
+    end;
+end;
+
+function TExecHelper.DoEvalConditionals(): Integer;
+// Evaluates the existing conditionals in memory, if all the conditionals comply, 
+// this routine will return the number 1. If it does not comply, it will return 0.
+// Otherwise, if there is an error due to bad declaration or type mismatch it will
+// return -1.
+var
+    prop_idx,
+    j,
+    i: Integer;
+    prop_val: String;
+    float_vals: array[0..1] of Double;
+    local_test,
+    logic_probe: Boolean;
+    eval_results: array of Boolean;
+    AuxParser: TDSSParser;
+begin
+    AuxParser := DSS.AuxParser;
+    Result := 0;
+    SetLength(eval_results, Length(cond_operators));
+    try
+        begin
+            for i := 0 to High(cond_operators) do
+            begin
+                eval_results[i] := false;
+                j := i * 2;
+                prop_idx := DSS.ActiveDSSClass.PropertyIndex(cond_arguments[j]);
+                prop_val := DSS.ActiveDSSObject.PropertyValue(prop_idx);
+                case DoLocalizeOp_Index(cond_operators[i]) of
+                    0:
+                    begin     // > case
+                        AuxParser.SetCmdString(cond_arguments[j + 1]);
+                        AuxParser.NextParam();
+                        float_vals[0] := AuxParser.MakeDouble();
+                        AuxParser.SetCmdString(prop_val);
+                        AuxParser.NextParam();
+                        float_vals[1] := AuxParser.MakeDouble();
+                        if float_vals[1] > float_vals[0] then
+                            eval_results[i] := true;
+                    end;
+                    1:
+                    begin     // < case
+                        AuxParser.SetCmdString(cond_arguments[j + 1]);
+                        AuxParser.NextParam();
+                        float_vals[0] := AuxParser.MakeDouble();
+                        AuxParser.SetCmdString(prop_val);
+                        AuxParser.NextParam();
+                        float_vals[1] := AuxParser.MakeDouble();
+                        if float_vals[1] < float_vals[0] then
+                            eval_results[i] := true;
+                    end;
+                    2:
+                    begin    // >= case
+                        AuxParser.SetCmdString(cond_arguments[j + 1]);
+                        AuxParser.NextParam();
+                        float_vals[0] := AuxParser.MakeDouble();
+                        AuxParser.SetCmdString(prop_val);
+                        AuxParser.NextParam();
+                        float_vals[1] := AuxParser.MakeDouble();
+                        if float_vals[1] >= float_vals[0] then
+                            eval_results[i] := true;
+                    end;
+                    3:
+                    begin    // <= case
+                        AuxParser.SetCmdString(cond_arguments[j + 1]);
+                        AuxParser.NextParam();
+                        float_vals[0] := AuxParser.MakeDouble();
+                        AuxParser.SetCmdString(prop_val);
+                        AuxParser.NextParam();
+                        float_vals[1] := AuxParser.MakeDouble();
+                        if float_vals[1] <= float_vals[0] then
+                            eval_results[i] := true;
+                    end;
+                    4:
+                    begin    // = case
+                        if cond_arguments[j + 1] = prop_val then
+                            eval_results[i] := true;
+                    end;
+                    5:
+                    begin    // != case
+                        if cond_arguments[j + 1] <> prop_val then
+                            eval_results[i] := true;
+                    end
+                else
+                    begin
+                        DoSimpleMsg(DSS, 'Operator not identified/supported: "' + cond_operators[i] + '".', 100241);
+                        break;
+                    end;
+                end;
+            end;
+
+            // evaluates the results of each individual operation by adding the logic test
+            logic_probe := eval_results[0];
+            for i := 0 to High(cond_logic_ops) do
+            begin
+                local_test := eval_results[i + 1];
+                case cond_logic_ops[i] of
+                    0:
+                        logic_probe := logic_probe and local_test;
+                    1:
+                        logic_probe := logic_probe or local_test;
+                    2:
+                        logic_probe := logic_probe xor local_test
+                else
+                    DoSimpleMsg(DSS, 'The logic test is not identified/supported.', 100242)
+                end;
+            end;
+            if logic_probe then
+                Result := 1;
+        end;
+    except
+        begin
+            DoSimpleMsg(DSS, 'One or more conditionals provided are incorrect. Either the data type is incorrect or the property does not exist.', 100242);
+            Result := -1;
+        end;
+    end;
+end;
+
+function TExecHelper.DoCheckConditionals(): Integer;
+// Checks if there are conditionals starting with the string 'where' in the parser
+var
+    elem_var: array[0..1] of String;
+    elem_cond,
+    next_char,
+    cmd_line,
+    R_String: String;
+    i,
+    act_length,
+    op_found,
+    last_logic_pos,
+    cond_pos: Integer;
+    cond_err: Boolean;
+const
+    local_operators: array[0..4] of String = ('>', '<', '!', '=', ' ');
+    local_logic: array[0..2] of String = ('and', 'or', 'xor');
+begin
+    Result := 0;
+    R_String := AnsiLowerCase(DSS.Parser.Remainder);
+    cond_pos := Pos('where', R_String);
+    last_logic_pos := 0;
+    if (cond_pos > 0) then
+    begin
+        // Initialize containers
+        SetLength(cond_arguments, 0);
+        SetLength(cond_operators, 0);
+        SetLength(cond_logic_ops, 0);
+        R_String := Trim(R_String.Substring(cond_pos + 5));
+
+        while Length(R_String) > 0 do
+        begin
+            // Search for a logic operator
+            cmd_line := R_String;
+            op_found := 0;
+            last_logic_pos := 0;
+            for i := Low(local_logic) to High(local_logic) do
+            begin
+                op_found := Pos(local_logic[i], R_String);
+                if op_found > 0 then
+                begin
+                    // Extract the command line if any logic operators
+                    SetLength(cond_logic_ops, Length(cond_logic_ops) + 1);
+                    // Store the logic op index in the global structure
+                    cond_logic_ops[High(cond_logic_ops)] := i;
+                    cmd_line := Trim(R_String).Substring(0, op_found - 2);
+                    last_logic_pos := op_found;
+                    break;
+                end;
+            end;
+            // Search for the first argument (variable)
+            op_found := 0;
+            for i := 0 to High(local_operators) do
+            begin
+                op_found := Pos(local_operators[i], cmd_line);
+                if op_found > 0 then
+                    break;
+            end;
+            // Moves back to extract the variable
+            op_found := op_found - 1;
+            elem_var[0] := Trim(cmd_line.Substring(0, op_found));
+            // Extracts the operand
+            elem_cond := cmd_line.Substring(op_found, 1);
+            next_char := cmd_line.Substring(op_found + 1, 1);
+            if next_char = local_operators[3] then
+            begin
+                elem_cond := elem_cond + next_char;
+                op_found := op_found + 1;
+            end;
+            // Search for the second argument (value)
+            elem_var[1] := Trim(cmd_line.Substring(op_found + 1));
+            cond_err := false;
+            for i := 0 to 1 do
+            begin
+                if elem_var[i] = '' then
+                begin
+                    cond_err := true;
+                end;
+            end;
+            if cond_err then
+            begin
+                // Something went wrong, one or more conditionals are incorrect
+                SetLength(cond_arguments, 0);
+                SetLength(cond_operators, 0);
+                SetLength(cond_logic_ops, 0);
+                R_String := '';
+                Result := -1;
+                DoSimpleMsg(DSS, 'Conditional wrongly declared: "' + elem_var[0] + '".', 100240);
+                if (DSS_CAPI_EARLY_ABORT) then
+                    Exit;
+
+                continue;
+            end;
+
+            // Stores the conditional in the global instance for later use
+            SetLength(cond_arguments, Length(cond_arguments) + 2);
+            SetLength(cond_operators, Length(cond_operators) + 1);
+            act_length := Length(cond_arguments) - 2;
+            for i := 0 to 1 do
+                cond_arguments[act_length + i] := elem_var[i];
+
+            cond_operators[High(cond_operators)] := elem_cond;
+            if last_logic_pos = 0 then
+            begin
+                // We got to the end of the conditionals
+                R_String := '';
+            end
+            else
+            begin
+                // advances the text to the next section for analysis
+                R_String := Trim(R_String.Substring(last_logic_pos));
+                op_found := Pos(' ', R_String);
+                R_String := Trim(R_String.Substring(op_found));
+            end;
+            Result := 1;
+        end;
+    end;
+end;
+
 function TExecHelper.DoBatchEditCmd(): Integer;
 // batchedit type=xxxx name=pattern  editstring
 var
-    ObjType, Pattern: String;
+    str_temp, ObjType, Pattern: String;
     RegEx1: TRegExpr;
     pObj: TDSSObject;
-    Params: Integer;
+    num_elm_edited, cond_pos, Params: Integer;
+    apply_edit, has_conditionals: Boolean;
+    cls: TDSSClass;
 begin
     Result := 0;
+    has_conditionals := false;
     GetObjClassAndName(ObjType, Pattern);
     if CompareText(ObjType, 'circuit') = 0 then
     begin
-    // Do nothing
-    end
-    else
-    begin
-        DSS.LastClassReferenced := DSS.ClassNames.Find(ObjType);
-
-        case DSS.LastClassReferenced of
-            0:
-            begin
-                DoSimpleMsg(DSS, 'BatchEdit Command: Object Type "%s" not found. %s', [ObjType, CRLF + DSS.Parser.CmdString()], 267);
-                Exit;
-            end;{Error}
-        else
-            Params := DSS.Parser.Position;
-            DSS.ActiveDSSClass := DSS.DSSClassList.Get(DSS.LastClassReferenced);
-            RegEx1 := TRegExpr.Create;
-            RegEx1.ModifierI := TRUE; // equivalent to RegEx1.Options:=[preCaseLess]
-            RegEx1.Expression := Utf8string(Pattern);
-            if DSS.ActiveDSSClass.First > 0 then
-                pObj := DSS.ActiveDSSObject
-            else
-                pObj := NIL;
-            while pObj <> NIL do
-            begin
-                if RegEx1.Exec(Utf8string(pObj.Name)) then
-                begin
-                    DSS.Parser.Position := Params;
-                    DSS.ActiveDSSClass.Edit(DSS.Parser);
-                end;
-                if DSS.ActiveDSSClass.Next > 0 then
-                    pObj := DSS.ActiveDSSObject
-                else
-                    pObj := NIL;
-            end;
-            RegEx1.Free;
-        end;
+        // Do nothing
+        Exit;
     end;
+
+    DSS.LastClassReferenced := DSS.ClassNames.Find(ObjType);
+
+    if DSS.LastClassReferenced = 0 then
+    begin
+        DoSimpleMsg(DSS, 'BatchEdit Command: Object Type "%s" not found. %s', [ObjType, CRLF + DSS.Parser.CmdString()], 267);
+        Exit;
+    end;
+
+    // Evaluates if the declaration includes conditionals
+    cond_pos := DoCheckConditionals();
+    if cond_pos < 0 then
+        Exit;
+
+    has_conditionals := (cond_pos = 1);    
+
+    Params := DSS.Parser.Position;
+    cls := DSS.DSSClassList.Get(DSS.LastClassReferenced);
+    DSS.ActiveDSSClass := cls;
+    RegEx1 := TRegExpr.Create;
+    RegEx1.ModifierI := TRUE; // equivalent to RegEx1.Options:=[preCaseLess]
+    RegEx1.Expression := Utf8string(Pattern);
+    if cls.First > 0 then
+        pObj := DSS.ActiveDSSObject
+    else
+        pObj := NIL;
+
+    // If there are conditionals, remove them from the command string to allow editing,
+    // At this point, the conditionals have already been loaded into memory
+    if has_conditionals then
+    begin
+        cond_pos := Pos('where', AnsiLowerCase(DSS.Parser.Remainder));
+        str_temp := DSS.Parser.Remainder.Substring(0, cond_pos - 1);
+        DSS.Parser.SetCmdString('batchedit ' + ObjType + '..* ' + Trim(str_temp));
+    end;
+
+    num_elm_edited := 0;
+    while pObj <> NIL do
+    begin
+        apply_edit := true;
+        if has_conditionals then
+        begin
+            cond_pos := DoEvalConditionals();
+            if cond_pos = 0 then
+                apply_edit := false
+            else
+            if cond_pos = -1 then
+            begin
+                DoSimpleMsg(DSS, 'One of more conditionals are incorrect.', 100243);
+                break;
+            end;
+        end;
+        if apply_edit and RegEx1.Exec(Utf8string(pObj.Name)) then
+        begin
+            DSS.Parser.Position := Params;
+            cls.Edit(DSS.Parser);
+            Inc(num_elm_edited);
+        end;
+        if cls.Next > 0 then
+            pObj := DSS.ActiveDSSObject
+        else
+            pObj := NIL;
+    end;
+    RegEx1.Free;
+
+    // Returns the number of elements edited
+    Result := num_elm_edited;
 end;
 
 function TExecHelper.DoRedirect(IsCompile: Boolean; inputStrings: TStringList): Integer;
@@ -722,7 +1016,7 @@ begin
                     begin   // for circuit types, set DSS.ActiveCircuit Element, too
                         SetActiveCktElement(DSS.ActiveDSSClass.GetActiveObj());
                    // Now check for active terminal designation
-                        DSS.Parser.NextParam;
+                        DSS.Parser.NextParam();
                         Param := DSS.Parser.MakeString();
                         if Length(Param) > 0 then
                             ActiveCktElement.SetActiveTerminalIdx(DSS.Parser.MakeInteger())
@@ -772,7 +1066,7 @@ begin
     SaveDir := DSS.OutputDirectory; {CurrentDSSDir;}
     SaveFile := '';
     ParamPointer := 0;
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     while Length(Param) > 0 do
     begin
@@ -792,7 +1086,7 @@ begin
 
         end;
 
-        ParamName := DSS.Parser.NextParam;
+        ParamName := DSS.Parser.NextParam();
         Param := DSS.Parser.MakeString();
     end;
 
@@ -964,7 +1258,7 @@ begin
             else
                 msg := msg + lst[i - 1] + ' ';
                 
-            if length(msg) > 0 then
+            if Length(msg) > 0 then
                 DSS.WriteLnCB(msg, DSSMessageType.Help);
 
         lst.Free;
@@ -1021,9 +1315,9 @@ function TExecHelper.DoHelpCmd(): Integer;
 var
     Param, OptName: String;
 begin
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := AnsiLowerCase(DSS.Parser.MakeString());
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     OptName := AnsiLowerCase(DSS.Parser.MakeString());
     
     if ANSIStartsStr('com', param) then
@@ -1227,7 +1521,7 @@ begin
     ObjName := ' ';
 
  // Continue parsing command line - check for object name
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     if Length(Param) > 0 then
     begin
@@ -1315,7 +1609,7 @@ begin
             begin
                 SingleObject := TRUE;
              // Check to see IF we want a debugdump on this object
-                DSS.Parser.NextParam;
+                DSS.Parser.NextParam();
                 Param2 := DSS.Parser.MakeString();
                 if CompareText(Param2, 'debug') = 0 then
                     DebugDump := TRUE;
@@ -1480,9 +1774,9 @@ begin
     retval := SetActiveCktElement;
     if retval > 0 then
     begin
-        DSS.Parser.NextParam;
+        DSS.Parser.NextParam();
         Terminal := DSS.Parser.MakeInteger();
-        DSS.Parser.NextParam;
+        DSS.Parser.NextParam();
         Conductor := DSS.Parser.MakeInteger();
 
         with DSS.ActiveCircuit do
@@ -1513,9 +1807,9 @@ begin
     retval := SetActiveCktElement;
     if retval > 0 then
     begin
-        DSS.Parser.NextParam;
+        DSS.Parser.NextParam();
         Terminal := DSS.Parser.MakeInteger();
-        DSS.Parser.NextParam;
+        DSS.Parser.NextParam();
         Conductor := DSS.Parser.MakeInteger();
 
         with DSS.ActiveCircuit do
@@ -1549,7 +1843,7 @@ var
 begin
     Result := 0;
     // Get next parm and try to interpret as a file name
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := AnsiUpperCase(DSS.Parser.MakeString());
     if Length(Param) = 0 then
     begin
@@ -1640,7 +1934,7 @@ var
 begin
     Result := 0;
     // Get next parm and try to interpret as a file name
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := AnsiUpperCase(DSS.Parser.MakeString());
 
     // Mark Capacitor and Reactor buses as Keep so we don't lose them
@@ -1703,7 +1997,7 @@ var
 begin
     Result := 0;
     // Get next parm and try to interpret as a file name
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
 
     if FileExists(Param) then
@@ -1764,7 +2058,7 @@ var
     PropIndex: Integer;
 begin
     Result := 0;
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
 
     ParseObjName(Param, ObjName, PropName);
@@ -1809,7 +2103,7 @@ begin
     Result := 0;
 
     // Get next parm and try to interpret as a file name
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
 
     with DSS.ActiveCircuit.Solution do
@@ -1973,10 +2267,10 @@ var
     kVValue: Double;
 begin
    // Parse off next two items on line
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     BusName := DSSLowerCase(DSS.Parser.MakeString());
 
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     kVValue := DSS.Parser.MakeDouble();
 
    // Now find the bus and set the value
@@ -2014,7 +2308,7 @@ begin
 
      // Load up auxiliary parser to reparse the array list or file name
     DSS.AuxParser.SetCmdString(S);
-    ParmName := DSS.AuxParser.NextParam;
+    ParmName := DSS.AuxParser.NextParam();
     Param := DSS.AuxParser.MakeString();
 
      // Syntax can be either a list of bus names or a file specification:  File= ...
@@ -2028,7 +2322,7 @@ begin
             begin
                 FSReadln(F, S2);
                 DSS.AuxParser.SetCmdString(S2);
-                ParmName := DSS.AuxParser.NextParam;
+                ParmName := DSS.AuxParser.NextParam();
                 Param := DSS.AuxParser.MakeString();
                 if Length(Param) > 0 then
                     DSS.ActiveCircuit.AutoAddBusList.Add(Param);
@@ -2046,7 +2340,7 @@ begin
         while Length(Param) > 0 do
         begin
             DSS.ActiveCircuit.AutoAddBusList.Add(Param);
-            DSS.AuxParser.NextParam;
+            DSS.AuxParser.NextParam();
             Param := DSS.AuxParser.MakeString();
         end;
 
@@ -2064,7 +2358,7 @@ var
 begin
      // Load up auxiliary parser to reparse the array list or file name
     DSS.AuxParser.SetCmdString(S);
-    ParmName := DSS.AuxParser.NextParam;
+    ParmName := DSS.AuxParser.NextParam();
     Param := DSS.AuxParser.MakeString();
 
      // Syntax can be either a list of bus names or a file specification:  File= ...
@@ -2077,7 +2371,7 @@ begin
             begin         // Fixed 7/8/01 to handle all sorts of bus names
                 FSReadln(F, S2);
                 DSS.AuxParser.SetCmdString(S2);
-                ParmName := DSS.AuxParser.NextParam;
+                ParmName := DSS.AuxParser.NextParam();
                 Param := DSS.AuxParser.MakeString();
                 if Length(Param) > 0 then
                     with DSS.ActiveCircuit do
@@ -2108,7 +2402,7 @@ begin
                     Buses[iBus].Keep := TRUE;
             end;
 
-            DSS.AuxParser.NextParam;
+            DSS.AuxParser.NextParam();
             Param := DSS.AuxParser.MakeString();
         end;
 
@@ -2164,7 +2458,7 @@ begin
 
     if DSS.ActiveCircuit <> NIL then
     begin
-        DSS.Parser.NextParam;
+        DSS.Parser.NextParam();
         CktElementName := DSS.Parser.MakeString();
 
         if Length(CktElementName) > 0 then
@@ -2267,7 +2561,7 @@ begin
             end
             else
             begin
-                setlength(myBuffer, NTerms());
+                SetLength(myBuffer, NTerms());
                 for j := 1 to NTerms() do
                 begin
                     myBuffer[j - 1] := 0;
@@ -2780,7 +3074,7 @@ begin
     Result := 0;
 
     ParamPointer := 0;
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     while Length(Param) > 0 do
     begin
@@ -2808,7 +3102,7 @@ begin
 
         end;
 
-        ParamName := DSS.Parser.NextParam;
+        ParamName := DSS.Parser.NextParam();
         Param := DSS.Parser.MakeString();
     end;
 
@@ -2994,7 +3288,7 @@ begin
 
     // Get next parameter on command line
 
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
 
     try
@@ -3011,19 +3305,19 @@ begin
                 with DSS.AuxParser do
                 begin      // User Auxparser to parse line
                     SetCmdString(strings[stringIdx]);
-                    NextParam;
+                    NextParam();
                     BusName := MakeString();
                     iB := DSS.ActiveCircuit.Buslist.Find(BusName);
                     if iB > 0 then
                     begin
                         with DSS.ActiveCircuit.Buses[iB] do
                         begin     // Returns TBus object
-                            NextParam;
+                            NextParam();
                             if SwapXY then
                                 y := MakeDouble()
                             else
                                 x := MakeDouble();
-                            NextParam;
+                            NextParam();
                             if SwapXY then
                                 x := MakeDouble()
                             else
@@ -3138,7 +3432,7 @@ var
 begin
     Result := 0;
 
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := AnsiUpperCase(DSS.Parser.MakeString());
 
     // initialize the Checked Flag FOR all circuit Elements
@@ -3235,7 +3529,7 @@ begin
             DSS.AuxParser.SetCmdString(Line);  // Load the parser
             FieldNum := 0;
             repeat
-                DSS.AuxParser.NextParam;
+                DSS.AuxParser.NextParam();
                 Field := DSS.AuxParser.MakeString();
                 FieldLen := Length(Field);
                 if pos(' ', Field) > 0 then
@@ -3267,7 +3561,7 @@ begin
             DSS.AuxParser.SetCmdString(Line);  // Load the parser
             FieldNum := 0;
             repeat
-                DSS.AuxParser.NextParam;
+                DSS.AuxParser.NextParam();
                 Field := DSS.AuxParser.MakeString();
                 if pos(' ', Field) > 0 then
                     Field := '"' + Field + '"';  // add quotes if a space in field
@@ -3303,7 +3597,7 @@ var
 
 begin
     Result := 0;
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
 
 
@@ -3350,7 +3644,7 @@ begin
     Result := 0;
     if DSS.ActiveCircuit <> NIL then
     begin
-        DSS.Parser.NextParam;
+        DSS.Parser.NextParam();
         Angle := DSS.Parser.MakeDouble() * PI / 180.0;   // Deg to rad
 
         a := cmplx(cos(Angle), Sin(Angle));
@@ -3416,21 +3710,21 @@ begin
                 begin
                     FSReadln(Fin, Line);
                     DSS.AuxParser.SetCmdString(Line);
-                    DSS.AuxParser.NextParam;
+                    DSS.AuxParser.NextParam();
                     BusName := DSS.AuxParser.MakeString();
                     if Length(BusName) > 0 then
                     begin
                         BusIndex := DSS.ActiveCircuit.BusList.Find(BusName);
                         if BusIndex > 0 then
                         begin
-                            DSS.AuxParser.Nextparam;
+                            DSS.AuxParser.NextParam();
                             node := DSS.AuxParser.MakeInteger();
                             with DSS.ActiveCircuit.Buses[BusIndex] do
                                 for i := 1 to numNodesThisBus do
                                 begin
                                     if GetNum(i) = node then
                                     begin
-                                        DSS.AuxParser.Nextparam;
+                                        DSS.AuxParser.NextParam();
                                         Vmag := DSS.AuxParser.MakeDouble();
                                         Diff := Cabs(DSS.ActiveCircuit.Solution.NodeV[GetRef(i)]) - Vmag;
                                         if Vmag <> 0.0 then
@@ -3797,7 +4091,7 @@ begin
     FilName := 'DistGenerators.dss';
     DoGenerators := TRUE;
 
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     while Length(Param) > 0 do
     begin
@@ -3829,7 +4123,7 @@ begin
              // ignore unnamed and extra parms
         end;
 
-        ParamName := DSS.Parser.NextParam;
+        ParamName := DSS.Parser.NextParam();
         Param := DSS.Parser.MakeString();
     end;
 
@@ -3868,7 +4162,7 @@ begin
     MeterName := 'DI_Totals';
 
     ParamPointer := 0;
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     while Length(Param) > 0 do
     begin
@@ -3898,7 +4192,7 @@ begin
              // ignore unnamed and extra parms
         end;
 
-        ParamName := DSS.Parser.NextParam;
+        ParamName := DSS.Parser.NextParam();
         Param := DSS.Parser.MakeString();
     end;
 
@@ -4038,7 +4332,7 @@ begin
     WhichFile := 'Totals';
 
     ParamPointer := 0;
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     while Length(Param) > 0 do
     begin
@@ -4063,12 +4357,12 @@ begin
                 1:
                 begin  // List of case names
                     DSS.AuxParser.SetCmdString(Param);
-                    DSS.AuxParser.NextParam;
+                    DSS.AuxParser.NextParam();
                     Param := DSS.AuxParser.MakeString();
                     while Length(Param) > 0 do
                     begin
                         jsonCaseNames.Add(Param);
-                        DSS.AuxParser.NextParam;
+                        DSS.AuxParser.NextParam();
                         Param := DSS.AuxParser.MakeString();
                     end;
                 end;
@@ -4085,7 +4379,7 @@ begin
              // ignore unnamed and extra parms
             end;
 
-        ParamName := DSS.Parser.NextParam;
+        ParamName := DSS.Parser.NextParam();
         Param := DSS.Parser.MakeString();
     end;
 
@@ -4288,8 +4582,10 @@ begin
     Line1 := '';
     Line2 := '';
     MyEditString := '';
+    Linecode := '';
+    Geometry := '';
     NPhases := 0; // no filtering by number of phases
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     while Length(Param) > 0 do
     begin
@@ -4323,13 +4619,13 @@ begin
             DoSimpleMsg(DSS, 'Error: Unknown Parameter on command line: %s', [Param], 28701);
         end;
 
-        ParamName := DSS.Parser.NextParam;
+        ParamName := DSS.Parser.NextParam();
         Param := DSS.Parser.MakeString();
     end;
 
-     {Check for Errors}
+    // Check for Errors
 
-     {If user specified full line name, get rid of "line."}
+    // If user specified full line name, get rid of "line."
     Line1 := StripClassName(Line1);
     Line2 := StripClassName(Line2);
 
@@ -4413,7 +4709,7 @@ begin
     BusMarker := TBusMarker.Create;
     DSS.ActiveCircuit.BusMarkerList.Add(BusMarker);
 
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     while Length(Param) > 0 do
     begin
@@ -4437,7 +4733,7 @@ begin
              // ignore unnamed and extra parms
             end;
 
-        ParamName := DSS.Parser.NextParam;
+        ParamName := DSS.Parser.NextParam();
         Param := DSS.Parser.MakeString();
     end;
 end;
@@ -4491,7 +4787,7 @@ var
 begin
     DSS.CIMExporter.StartUuidList(DSS.ActiveCircuit.NumBuses + 2 * DSS.ActiveCircuit.NumDevices);
     Result := 0;
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     if not FileExists(Param) then
     begin
@@ -4508,9 +4804,9 @@ begin
             begin
                 pName := NIL;
                 SetCmdString(S);
-                NextParam;
+                NextParam();
                 NameVal := MakeString();
-                NextParam;
+                NextParam();
                 UuidVal := MakeString();
         // format the UUID properly
                 if Pos('{', UuidVal) < 1 then
@@ -4565,10 +4861,10 @@ var
     Fname: String;
 
 begin
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
 
-    if length(param) = 0 then
+    if Length(param) = 0 then
         Param := 's';
 
     {Double file or Single file?}
@@ -4614,13 +4910,13 @@ var
 
 begin
     Result := 0;
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     sNode1 := Param;
     if Pos('2', ParamName) > 0 then
         sNode2 := Param;
 
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     sNode2 := Param;
     if Pos('1', ParamName) > 0 then
@@ -4681,8 +4977,10 @@ begin
     MyEditString := '';
     ScriptfileName := 'RephaseEditScript.dss';
     TransfStop := TRUE;  // Stop at Transformers
+    StartLine := '';
+    NewPhases := '';
 
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     while Length(Param) > 0 do
     begin
@@ -4706,7 +5004,7 @@ begin
             DoSimpleMsg(DSS, 'Error: Unknown Parameter on command line: %s', [Param], 28711);
         end;
 
-        ParamName := DSS.Parser.NextParam;
+        ParamName := DSS.Parser.NextParam();
         Param := DSS.Parser.MakeString();
     end;
 
@@ -4746,7 +5044,8 @@ var
 
 begin
     Result := 0;
-    ParamName := DSS.Parser.NextParam;
+    BusName := '';
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     ParamPointer := 0;
     Xval := 0.0;
@@ -4784,7 +5083,7 @@ begin
             DoSimpleMsg(DSS, 'Error: Bus "%s" not found.', [BusName], 28722);
         end;
 
-        ParamName := DSS.Parser.NextParam;
+        ParamName := DSS.Parser.NextParam();
         Param := DSS.Parser.MakeString();
     end;
 end;
@@ -4819,7 +5118,7 @@ begin
     CyclesPerSample := 60;
     Freq := DSS.DefaultBaseFreq;
 
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
     ParamPointer := 0;
     while Length(Param) > 0 do
@@ -4847,7 +5146,7 @@ begin
             DoSimpleMsg(DSS, 'Error: Unknown Parameter on command line: %s', [Param], 28722);
         end;
 
-        ParamName := DSS.Parser.NextParam;
+        ParamName := DSS.Parser.NextParam();
         Param := DSS.Parser.MakeString();
     end;
 
@@ -4882,7 +5181,7 @@ begin
         Exit;
     end;
 
-    DSS.Parser.NextParam;
+    DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
 
     if Length(Param) > 0 then
@@ -4916,7 +5215,7 @@ var
 begin
     Result := 0;
 
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
 
     if Length(Param) = 0 then  // show all vars
@@ -4949,7 +5248,7 @@ begin
                 DoSimpleMsg(DSS, 'Illegal Variable Name: %s; Must begin with "@"', [ParamName], 28725);
                 Exit;
             end;
-            ParamName := DSS.Parser.NextParam;
+            ParamName := DSS.Parser.NextParam();
             Param := DSS.Parser.MakeString();
         end;
 
@@ -4984,7 +5283,7 @@ begin
     FKeepLoad := TRUE;
     ParamPointer := 0;
 
-    ParamName := DSS.Parser.NextParam;
+    ParamName := DSS.Parser.NextParam();
     Param := DSS.Parser.MakeString();
 
     while Length(Param) > 0 do
@@ -5003,7 +5302,7 @@ begin
                 FEditString := Param; {EditString}
         end;
 
-        ParamName := DSS.Parser.NextParam;
+        ParamName := DSS.Parser.NextParam();
         Param := DSS.Parser.MakeString();
     end;
 

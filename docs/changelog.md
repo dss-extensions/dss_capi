@@ -24,8 +24,8 @@
 **The AltDSS/DSS C-API repository now hosts several subprojects:**
 
 - **`altdss.hpp`:** Previously just `dss.hpp`, it's the header-only C++ wrapper for our C headers. Its main files were already in the `include` folder. Some examples were added.
-- **User models:** Example for a C++ user model in `examples/UserModels`, compatible with most versions of AltDSS and OpenDSS.
-- **Oddie:** Oddie wraps the EPRI's OpenDSS binaries (i.e. EPRI's OpenDSS Engine), exposing them with the same API as AltDSS/DSS C-API. That is, Oddie is a thing compatibility layer that allows consuming EPRI's OpenDSSDirect.DLL and in OpenDSS-C on Linux etc. through the projects on DSS-Extensions downstream to AltDSS/DSS C-API. Oddie does add some functionality expected by users on DSS-Extensions, within the limits of the engine implementations. Check the docs for some more info.
+- **User models:** Example for a C++ user model in `examples/UserModels`, compatible with most versions of AltDSS and EPRI's OpenDSS.
+- **Oddie:** Oddie wraps the EPRI's OpenDSS binaries (i.e. EPRI's OpenDSS Engine), exposing them with the same API as AltDSS/DSS C-API. That is, Oddie is a thin compatibility layer that allows consuming EPRI's OpenDSSDirect.DLL and in OpenDSS-C on Linux etc. through the projects on DSS-Extensions that are downstream to AltDSS/DSS C-API. Oddie does add some functionality expected by users on DSS-Extensions, within the limits of the engine implementations. Check the docs for some more info.
 - **AltDSS C-API Loader:** A simple library to make it easier to load multiple AltDSS and OpenDSS engines. This is coupled with a new-style API that wraps all functions in a C struct. Incremental changes are expected to further enhance the performance for some programming languages. Common code that can be reused with all engines will sit on this subproject.
 - **DSS-Extensions COM bridge DLL**: To allow using both our AltDSS engine and EPRI's OpenDSS implementations more easily through legacy use-cases, a new COM DLL was implemented. By default it uses our official AltDSS engine, but a future package will include third-party binaries to simplify installation. When using the AltDSS engine, a large part of the API extensions implemented here are available through COM. Effectivelly, this COM bridge allows loading the AltDSS/DSS C-API DLL, OpenDSSDirect.DLL (from EPRI's OpenDSS distribution), and OpenDSSC.DLL (from EPRI's OpenDSS-C code).
 - **FastDSS**: FastDSS is the new faster bindings implementation for MATLAB (AltDSS/DSS MATLAB MEX) and Python. Although the code for specific languages are hosted in their respective repositories, the common code is hosted on DSS C-API to avoid copies. Although DSS-Python and OpenDSSDirect.py were already fast compared to the alternatives, FastDSS guarantees the best API performance by integrating through MEX (on MATLAB), and NumPy and CPython's C-API.
@@ -34,10 +34,7 @@ The repository will be renamed in the near future. The documentation and links w
 
 **Features not yet ported from EPRI's OpenDSS:**
 
-New features from EPRI's OpenDSS **that have not been ported yet** to AltDSS are listed below. Reasons vary from quality assurance to worries about breaking backwards compatibility. We expect most features will be ported in a future release later in 2026. Most of these features landed in the SVN codebase from Nov 2025 to Jan 2026.
-
-- Conditional `BatchEdit` (SVN r4106).
-- `pyControl` has not been ported yet. The relevant commands are already ported, though, only the component and related code are missing. There will be related code in a future release.
+Of the somewhat recent features, `pyControl` has not been ported yet. The relevant commands are already ported, though, and only the component and related code are missing. There will be related code in a future release. If there are user requests, we will raise priority of that work.
 
 It is important to note that, for several years, some new features from EPRI's codebase need to be reimplemented from scratch for a few reasons, mainly the evolving architecture on AltDSS.
 
@@ -59,7 +56,7 @@ It is important to note that, for several years, some new features from EPRI's c
     - When multiple InvControl objects and DERs are in the circuit, use the correct base voltage for each DER.
     - Fix voltage change calcs across iterations; see the compatibility flag `InvControlDeltaV`.
 - (AltDSS) Schema: add units and restrictions to many properties, include the new components. More will be posted later on https://github.com/dss-extensions/
-- Deprecated `DSS_Set_EnableArrayDimensions`. It will be removed in a future version, and all array size pointers will be required to be a 4-int32 array (current size, allocated size, and matrix rows/columns).
+- Deprecated `DSS_Set_EnableArrayDimensions`. It will be removed in a future version, and all array size pointers will be required to be a 4-int32 array (current size, allocated size, and matrix rows/columns). Pending further tests and experiments, the array protocol from DSS C-API might be replaced by a more flexible system.
 
 - **`COMErrorResults` now defaults to false.** In case of errors, for array results, the behavior of the COM API was kept as the default for a number of functions, typically returning `[0]` or `[-1]` instead of an empty array. Since the recommendation has been to use the Error API for several years, the default has been updated. For the time being, users can still toggle back the old behavior -- if that is required to your use case, please voice your opinion against the removal of this setting.
 
@@ -112,6 +109,7 @@ It is important to note that, for several years, some new features from EPRI's c
     - InvControl: some fixes; part was already fixed by default here.
     - Fixes for SeasonalRating handling in some reports. On AltDSS, we also reimplemented how SeasonalRating is tracked across all the engine to simplify the code.
     - New set/get options: `IterNumber`, `CtrlIterNumber`, `InjCurrent`, `ITerminal`, `YPrim`, `IntegrationFlag`. 
+    - Updated `BatchEdit` command.
     - Line and related: port changes related to the new properties: 
         - LineSpacing: `Detailed`, `EqDistPhPh`, `EqDistPhN`, `AvgPhaseHeight`, `AvgNeutralHeight`
         - Line: `EpsRMedium`, `HeightOffset`, `HeightUnit`, `Conductors`
