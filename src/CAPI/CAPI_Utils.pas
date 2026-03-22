@@ -480,7 +480,7 @@ var
     oldp: PPointer;
     oldcount: TAPISize;
 begin
-    oldcount := incount;
+    oldcount := cnt^;
     oldp := p;
     if (cnt[1] < incount) then
     begin
@@ -589,9 +589,9 @@ begin
         if (@DataPtr_PDouble <> nil) then DataPtr_PDouble := @GR_DataPtr_PDouble;
         if (@DataPtr_PInteger <> nil) then DataPtr_PInteger := @GR_DataPtr_PInteger;
         if (@DataPtr_PByte <> nil) then DataPtr_PByte := @GR_DataPtr_PByte;
-        CountPtr_PDouble := @GR_Counts_PDouble[0];
-        CountPtr_PInteger := @GR_Counts_PInteger[0];
-        CountPtr_PByte := @GR_Counts_PByte[0];
+        if (@DataPtr_PDouble <> nil) then CountPtr_PDouble := @GR_Counts_PDouble[0];
+        if (@DataPtr_PInteger <> nil) then CountPtr_PInteger := @GR_Counts_PInteger[0];
+        if (@DataPtr_PByte <> nil) then CountPtr_PByte := @GR_Counts_PByte[0];
     end;
 end;
 //------------------------------------------------------------------------------

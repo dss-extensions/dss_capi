@@ -432,6 +432,14 @@ extern "C" {
         BatchOperation_Divide = 3
     };
 
+    enum BatchMode {
+        BatchMode_Cell = 1,
+        BatchMode_Concat = 2,
+        BatchMode_Matrix = 3,
+        BatchMode_TerminalMatrix = 4,
+        BatchMode_TerminalMatrixNN = 5
+    };
+
     /// The values themselves are subject to change in future versions,
     /// use this enum for easier upgrades
     enum SolverOptions {

@@ -1021,7 +1021,7 @@ begin
     if DSSPrime.ActiveCircuit.NumDevices > Value then
         DSSPrime.ActiveCircuit.SetActiveCktElement(DSSPrime.ActiveCircuit.CktElements.Get(Value + 1))
     else
-        DoSimpleMsg(DSSPrime, _('Invalid CktElement index'), 5030);
+        DoSimpleMsg(DSSPrime, 'Invalid CktElement index (%d). Reminder: index is 0-based.', [Value], 5030);
 end;
 
 procedure Circuit_SetCktElementName(const Value: PAnsiChar); CDECL;
