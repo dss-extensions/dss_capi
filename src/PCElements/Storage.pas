@@ -2743,8 +2743,6 @@ begin
         Exit;
     end;
 
-    if FState <> STORE_DISCHARGING then
-        Exit;
 
     // Compute nominal Positive sequence voltage behind equivalent filter impedance
     with StorageVars, dynVars do
