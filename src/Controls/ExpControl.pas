@@ -620,6 +620,7 @@ begin
             begin
                 FPVSystemPointerList.Add(PVSys);
                 PVSys.AVRmode := TRUE;
+                PVSys.SetVariable(5, FVRegInit); // TODO: remove magic number
             end;
         end;
     end
@@ -713,7 +714,7 @@ begin
             FVregs[j] := VregMin;
         if FVregs[j] > VregMax then
             FVregs[j] := VregMax;
-        PVSys.SetVariable(5, FVregs[j]);
+        PVSys.SetVariable(5, FVregs[j]); // TODO: remove magic number
         if ShowEventLog then
             AppendtoEventLog(Self.FullName() + ',' + PVSys.Name(),
                 Format(' Setting new Vreg= %.5g Vpu=%.5g Verr=%.5g',
