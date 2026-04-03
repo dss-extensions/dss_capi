@@ -1169,7 +1169,7 @@ begin
         ['Snapshot', 'Daily', 'Yearly', 'M1', 'LD1', 'PeakDay', 'DutyCycle', 'Direct', 'MF', 'FaultStudy', 'M2', 'M3', 'LD2', 'AutoAdd', 'Dynamic', 'Harmonic', 'Time', 'HarmonicT', 
         '', '', '', '', '', '', '', '']
     );
-    SolveModeEnum.DefaultValue := Ord(TSolveMode.SNAPSHOT);
+    // SolveModeEnum.DefaultValue := Ord(TSolveMode.SNAPSHOT);
     SolveModeEnum.UseFirstFound := True; // Some example/test files use just "Harm", which is ambiguous
     SolveModeEnum.TryExactFirst := True;
     Enums.Add(SolveModeEnum);
