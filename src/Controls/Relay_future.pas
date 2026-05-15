@@ -403,6 +403,7 @@ begin
             [ord(CTRL_CLOSE), ord(CTRL_OPEN)]);
     end;
     inherited Create(dssContext, RELAY_CONTROL, 'Relay');
+    sensitiveToFutureFeatures := True;
 end;
 
 destructor TRelay.Destroy;

@@ -104,6 +104,7 @@ begin
     end;
 
     inherited Create(dssContext, SWT_CONTROL, 'SwtControl');
+    sensitiveToFutureFeatures := True;
 end;
 
 destructor TSwtControl.Destroy;

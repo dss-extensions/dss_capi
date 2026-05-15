@@ -422,6 +422,7 @@ type
         Name: String;
         CommandList: TCommandlist;
         NumProperties: Integer;
+        sensitiveToFutureFeatures: Boolean;
 
         // TODO: move to array of records
         AltPropertyOrder: ArrayOfInteger; // Fixed ordered list of property indexes to use for alt. load/save
@@ -1558,6 +1559,7 @@ begin
     ElementNamesOutOfSynch := FALSE;
 
     RequiresCircuit := false;
+    sensitiveToFutureFeatures := false;
 
     DefineProperties();
 
@@ -2036,6 +2038,7 @@ begin
         PropertyFlags[i] := PropertyFlags[o];
         Include(PropertyFlags[i], TPropertyFlag.Deprecated);
         Include(PropertyFlags[i], TPropertyFlag.Alias);
+        Include(PropertyFlags[i], TPropertyFlag.SuppressJSON);
 
         PropertyArrayAlternative[i] := PropertyArrayAlternative[o];
         PropertySizingPropertyIndex[i] := PropertySizingPropertyIndex[o];

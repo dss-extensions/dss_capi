@@ -204,6 +204,7 @@ begin
     TCC_CurveClass := GetDSSClassPtr(dssContext, 'TCC_Curve');
 
     inherited Create(dssContext, RECLOSER_CONTROL, 'Recloser');
+    sensitiveToFutureFeatures := True;
 end;
 
 destructor TRecloser.Destroy;
@@ -311,7 +312,7 @@ begin
     PropertyType[ord(TProp.PhaseFast)] := TPropertyType.DSSObjectReferenceProperty;
     PropertyOffset[ord(TProp.PhaseFast)] := PtrInt(@obj.PhFastCurve);
     PropertyOffset2[ord(TProp.PhaseFast)] := PtrInt(TCC_CurveClass);
-    PropertyFlags[ord(TProp.PhaseFast)] := [TPropertyFlag.Redundant, TPropertyFlag.Deprecated, TPropertyFlag.AllowNone];
+    PropertyFlags[ord(TProp.PhaseFast)] := [TPropertyFlag.Redundant, TPropertyFlag.Deprecated, TPropertyFlag.AllowNone, TPropertyFlag.SuppressJSON];
     PropertyRedundantWith[ord(TProp.PhaseFast)] := ord(TProp.PhFastCurve);
     PropertyType[ord(TProp.PhFastCurve)] := TPropertyType.DSSObjectReferenceProperty;
     PropertyOffset[ord(TProp.PhFastCurve)] := PtrInt(@obj.PhFastCurve);
@@ -321,7 +322,7 @@ begin
     PropertyType[ord(TProp.PhaseDelayed)] := TPropertyType.DSSObjectReferenceProperty;
     PropertyOffset[ord(TProp.PhaseDelayed)] := PtrInt(@obj.PhSlowCurve);
     PropertyOffset2[ord(TProp.PhaseDelayed)] := PtrInt(TCC_CurveClass);
-    PropertyFlags[ord(TProp.PhaseDelayed)] := [TPropertyFlag.Redundant, TPropertyFlag.Deprecated, TPropertyFlag.AllowNone];
+    PropertyFlags[ord(TProp.PhaseDelayed)] := [TPropertyFlag.Redundant, TPropertyFlag.Deprecated, TPropertyFlag.AllowNone, TPropertyFlag.SuppressJSON];
     PropertyRedundantWith[ord(TProp.PhaseDelayed)] := ord(TProp.PhSlowCurve);
     PropertyType[ord(TProp.PhSlowCurve)] := TPropertyType.DSSObjectReferenceProperty;
     PropertyOffset[ord(TProp.PhSlowCurve)] := PtrInt(@obj.PhSlowCurve);
@@ -331,7 +332,7 @@ begin
     PropertyType[ord(TProp.GroundFast)] := TPropertyType.DSSObjectReferenceProperty;
     PropertyOffset[ord(TProp.GroundFast)] := PtrInt(@obj.GndFastCurve);
     PropertyOffset2[ord(TProp.GroundFast)] := PtrInt(TCC_CurveClass);
-    PropertyFlags[ord(TProp.GroundFast)] := [TPropertyFlag.Redundant, TPropertyFlag.Deprecated, TPropertyFlag.AllowNone];
+    PropertyFlags[ord(TProp.GroundFast)] := [TPropertyFlag.Redundant, TPropertyFlag.Deprecated, TPropertyFlag.AllowNone, TPropertyFlag.SuppressJSON];
     PropertyRedundantWith[ord(TProp.GroundFast)] := ord(TProp.GndFastCurve);
     PropertyType[ord(TProp.GndFastCurve)] := TPropertyType.DSSObjectReferenceProperty;
     PropertyOffset[ord(TProp.GndFastCurve)] := PtrInt(@obj.GndFastCurve);
@@ -341,7 +342,7 @@ begin
     PropertyType[ord(TProp.GroundDelayed)] := TPropertyType.DSSObjectReferenceProperty;
     PropertyOffset[ord(TProp.GroundDelayed)] := PtrInt(@obj.GndSlowCurve);
     PropertyOffset2[ord(TProp.GroundDelayed)] := PtrInt(TCC_CurveClass);
-    PropertyFlags[ord(TProp.GroundDelayed)] := [TPropertyFlag.Redundant, TPropertyFlag.Deprecated, TPropertyFlag.AllowNone];
+    PropertyFlags[ord(TProp.GroundDelayed)] := [TPropertyFlag.Redundant, TPropertyFlag.Deprecated, TPropertyFlag.AllowNone, TPropertyFlag.SuppressJSON];
     PropertyRedundantWith[ord(TProp.GroundDelayed)] := ord(TProp.GndSlowCurve);
     PropertyType[ord(TProp.GndSlowCurve)] := TPropertyType.DSSObjectReferenceProperty;
     PropertyOffset[ord(TProp.GndSlowCurve)] := PtrInt(@obj.GndSlowCurve);

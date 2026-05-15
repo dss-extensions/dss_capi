@@ -1269,7 +1269,7 @@ begin
                 'type', stype,
                 'params', TJSONArray.Create([PropertyOffset[i], param2, PropertyOffset3[i]]),
                 'flags', flagsToArray(PropertyFlags[i]),
-                'readOnlyFunc', PtrUint(@ObjectReadOnlyFunc)
+                'readOnlyFunc', PtrInt(@ObjectReadOnlyFunc)
             ]);
             if DSSPropertyHelp <> NIL then
                 prop.Add('description', GetPropertyHelp(i));
@@ -1300,7 +1300,8 @@ begin
             'structArrayIndexOffset1', CreateJSON(PropertyStructArrayIndexOffset),
             'structArrayIndexOffset2', CreateJSON(PropertyStructArrayIndexOffset2),
             'properties', props,
-            'classEnums', localEnums
+            'classEnums', localEnums,
+            'sensitiveToFutureFeatures', cls.sensitiveToFutureFeatures
         ]);
     end;
 end;

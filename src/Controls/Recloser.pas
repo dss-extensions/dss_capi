@@ -160,6 +160,7 @@ begin
     TCC_CurveClass := GetDSSClassPtr(dssContext, 'TCC_Curve');
 
     inherited Create(dssContext, RECLOSER_CONTROL, 'Recloser');
+    sensitiveToFutureFeatures := True;
 end;
 
 destructor TRecloser.Destroy;

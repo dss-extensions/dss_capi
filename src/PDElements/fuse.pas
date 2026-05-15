@@ -134,6 +134,7 @@ begin
     TCC_CurveClass := GetDSSClassPtr(dssContext, 'TCC_Curve');
 
     inherited Create(dssContext, FUSE_CONTROL, 'Fuse');
+    sensitiveToFutureFeatures := True;
 end;
 
 destructor TFuse.Destroy;
