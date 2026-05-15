@@ -37,7 +37,7 @@ type
         FNTerms: Int8;
         FNConds: Int8;  // no. conductors per terminal
 
-        IterminalSolutionCount: Integer;
+        IterminalSolutionCount: Integer; // NOTE: remember to handle side-effects like the CachedLosses (DSS-Extensions) flags when changing this in new code.
 
         BusIndex: Integer;
         YPrim_Series,

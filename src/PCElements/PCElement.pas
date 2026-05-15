@@ -137,6 +137,7 @@ begin
         SetITerminalUpdated(TRUE);
     end;
     IterminalSolutionCount := ActiveCircuit.Solution.SolutionCount;
+    Exclude(flags, TDSSObjectFlag.CachedLosses);
 end;
 
 procedure TPCElement.GetCurrents(Curr: pComplexArray);
@@ -304,6 +305,8 @@ begin
     FITerminalUpdated := Value;
     if Value then
         ITerminalSolutionCount := ActiveCircuit.Solution.SolutionCount;
+
+    Exclude(flags, TDSSObjectFlag.CachedLosses);
 end;
 
 procedure TPCElement.MakeLike(OtherObj: Pointer);
