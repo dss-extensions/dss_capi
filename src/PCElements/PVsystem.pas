@@ -296,6 +296,7 @@ type
         function VariableName(i: Integer): String; OVERRIDE;
 
         procedure SetNominalDEROutput(); OVERRIDE;
+        function GetkvarLimitNeg(): Double; OVERRIDE;
 
         procedure ResetRegisters();
         procedure TakeSample();
@@ -2715,6 +2716,11 @@ end;
 procedure TPVSystemObj.SetPFPriority(value: Boolean);
 begin
     PVSystemVars.PF_Priority := value;
+end;
+
+function TPVSystemObj.GetkvarLimitNeg(): Double; // Used in InvControl's initialization
+begin
+    Result := PVSystemVars.Fkvarlimitneg;
 end;
 
 procedure TPVSystemObj.StateToJSON(joptions: Integer; var json: TJSONObject);

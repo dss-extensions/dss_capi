@@ -113,6 +113,7 @@ type
         function CheckAmpsLimit(): Boolean;
         procedure GetCurrents(Curr: pComplexArray); OVERRIDE;
         function Presentkvar(): Double; // Present kvar at inverter output
+        function GetkvarLimitNeg(): Double; virtual; abstract; // Used in InvControl's initialization
     end;
 
 implementation

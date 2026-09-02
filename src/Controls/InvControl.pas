@@ -260,7 +260,9 @@ type
     TInvControlObj = class(TControlElem)
     PRIVATE
         ControlActionHandle: Integer;
-        ControlledElements: array of TInvBasedPCE;
+
+        // Variables of DER element
+        ControlledElements: array of TInvBasedPCE; // equivalent to the previous FDERPointerList, which was duplicated in CtrlVars as .ControlledElement
         // MonitoredElement: TInvBasedPCE;  // First DER element for now (the first element from ControlledElements TDSSPointerList)
 
         // Variables for voltages
@@ -274,10 +276,6 @@ type
         FVoltageChangeTolerance: Double;
         FVarChangeTolerance: Double;
         FActivePChangeTolerance: Double;
-
-        // Variables of DER element
-        FDERPointerList: TDSSPointerList;
-        FListSize: Integer;
 
         // Variables for monitored Bus/buses
         FMonBusesPhase: Integer;
@@ -659,10 +657,7 @@ var
 begin
     case Idx of
         ord(TProp.DERList):
-        begin // re-alloc based on
-            FDERPointerList.Clear;
-            FListSize := DERNameList.count;
-        end;
+            SetLength(ControlledElements, 0);
         ord(TProp.Mode):
             CombiMode := NONE_COMBMODE;
         ord(TProp.DbVMin):
@@ -734,7 +729,7 @@ begin
     SetNConds(Other.FNConds); // Force Reallocation of terminal stuff
 
     ControlledElements := Copy(Other.ControlledElements, Length(Other.ControlledElements));
-    for i := 1 to FDERPointerList.Count do
+    for i := 0 to High(CtrlVars) do
     begin
         with CtrlVars[i] do
         begin
@@ -761,7 +756,8 @@ begin
 
     ControlMode := Other.ControlMode;
     CombiMode := Other.CombiMode;
-    FListSize := Other.FListSize;
+    DERNameList.Assign(Other.DERNameList);
+    MonBusesNameList.Assign(Other.MonBusesNameList);
     Fvvc_curve := Other.Fvvc_curve;
     Fvvc_curveOffset := Other.Fvvc_curveOffset;
     FVoltage_CurveX_ref := Other.FVoltage_CurveX_ref;
@@ -824,7 +820,6 @@ begin
     FActivePChangeTolerance := 0.01;
 
     // Variables of DER element
-    FDERPointerList := TDSSPointerList.Create(20);  // Default size and increment
     DERNameList := TSTringList.Create;
 
     // Variables for monitored Bus/buses
@@ -893,24 +888,28 @@ procedure TInvControlObj.RecalcElementData();
 var
     i: Integer;
 begin
-    if FDERPointerList.Count = 0 then
+    if Length(ControlledElements) = 0 then
     begin
         if (not MakeDERList()) and (DSS.ErrorNumber <> 0) then
             Exit;
     end;
 
-    if FDERPointerList.Count > 0 then
+    if Length(ControlledElements) > 0 then
     // Setting the terminal of the InvControl device to same as the 1st PVSystem/Storage element
     // This sets it to a realistic value to avoid crashes later
     begin
-        SetMonitoredElement(TInvBasedPCE(FDERPointerList.Get(1)));   // Set MonitoredElement to 1st elemnent in list
+        SetMonitoredElement(ControlledElements[0]);   // Set MonitoredElement to 1st elemnent in list
         Setbus(1, MonitoredElement.FirstBus());
     end;
 
-    for i := 1 to FDERPointerList.Count do
+    for i := 0 to High(ControlledElements) do
     begin
-        // User ControlledElements[] as the pointer to the PVSystem/Storage elements
-        ControlledElements[i] := TInvBasedPCE(FDERPointerList.Get(i));  // pointer to i-th PVSystem/Storage element
+        // Skip DERs that are missing or disabled (e.g., disabled after InvControl was created).
+        // ControlledElements (prev. FDERPointerList) already excludes DERs that were disabled at MakeDERList time, but a
+        // DER may have been disabled later; treat that the same way here.
+        if (ControlledElements[i] = nil) or (not ControlledElements[i].Enabled) then
+            Continue;
+
         ControlledElements[i].SetActiveTerminalIdx(1); // Make the 1 st terminal active
 
         with CtrlVars[i] do
@@ -946,17 +945,17 @@ end;
 procedure TInvControlObj.MakePosSequence();
 // ***  This assumes the PVSystem/Storage devices have already been converted to pos seq
 begin
-    if FDERPointerList.Count = 0 then
+    if Length(ControlledElements) = 0 then
         RecalcElementData();
     FNphases := 3;
     SetNConds(3);
     Setbus(1, MonitoredElement.GetBus(ElementTerminal));
 
-    if FDERPointerList.Count > 0 then
+    if Length(ControlledElements) > 0 then
     // Setting the terminal of the InvControl device to same as the 1st PVSystem/Storage element
     //  This sets it to a realistic value to avoid crashes later 
     begin
-        SetMonitoredElement(TInvBasedPCE(FDERPointerList.Get(1)));   // Set MonitoredElement to 1st PVSystem/Storage in list
+        SetMonitoredElement(ControlledElements[0]);   // Set MonitoredElement to 1st PVSystem/Storage in list
         Setbus(1, MonitoredElement.FirstBus());
         FNphases := MonitoredElement.NPhases;
         SetNConds(Nphases);
@@ -970,7 +969,7 @@ var
     DERElem: TInvBasedPCE;
     DER_OL: Boolean;
 begin
-    for k := 1 to FDERPointerList.Count do
+    for k := 0 to High(ControlledElements) do
     begin
         DERElem := ControlledElements[k];
         with CtrlVars[k] do
@@ -1751,20 +1750,26 @@ var
     DERElem: TInvBasedPCE;
 begin
     // if list is not defined, go make one from all PVSystem/Storage in circuit
-    if FDERPointerList.Count = 0 then
+    if Length(ControlledElements) = 0 then
         RecalcElementData();
 
-    if (FListSize <= 0) then
+    if Length(ControlledElements) = 0 then
         Exit;
 
     // if an InvControl controls more than one PVSystem/Storage, control each one
     // separately based on the PVSystem/Storage's terminal voltages, etc.
-    for i := 1 to FDERPointerList.Count do
+    for i := 0 to High(ControlledElements) do
     begin
+        DERElem := ControlledElements[i];
+        // Skip DERs that are missing or have been disabled (either at InvControl definition
+        // time, in which case they were not added to ControlledElements/FDERPointerList, or after the fact).
+        // This keeps the InvControl in the model but idle for its disabled DERs.
+        if (DERElem = nil) or (not DERElem.Enabled) then
+            Continue;
+
         with CtrlVars[i] do
         begin
             UpdateDERParameters(i);
-            DERElem := ControlledElements[i];
             if DERElem.IsPVSystem() then
                 PVSys := DERElem as TPVSystemObj
             else
@@ -2287,107 +2292,115 @@ begin
                 // TODO: raise exception?
             end;
         end;
-    end; // for i := 1 to FDERPointerList.Count do
+    end; // for i := 0 to High(ControlledElements) do
 end;
 
 function TInvControlObj.MakeDERList(): Boolean;
 var
     PVSysClass: TDSSClass;
     StorageClass: TDSSClass;
-    PVSys: TPVSystemObj = NIL;
-    Storage: TStorageObj = NIL;
-    DERElem: TPCElement;
-    i, j: Integer;
+    DERElem: TInvBasedPCE = NIL;
+    i, j, elemCount: Integer;
     dername: String;
 begin
     Result := FALSE;
     PVSysClass := GetDSSClassPtr(DSS, 'PVSystem');
     StorageClass := GetDSSClassPtr(DSS, 'Storage');
 
-    if FListSize > 0 then
+    elemCount := 0;
+    if DERNameList.Count > 0 then
     begin    // Name list is defined - Use it
-        SetLength(ControlledElements, FListSize + 1);  // Use this as the main pointer to PVSystem and Storage Elements
-        SetLength(CtrlVars, FListSize + 1);
-
-        for i := 1 to FListSize do
+        SetLength(ControlledElements, DERNameList.Count);
+        for i := 1 to DERNameList.Count do
         begin
-            with CtrlVars[i] do
+            dername := DERNameList.Strings[i - 1];
+
+            if StripExtension(AnsiLowerCase(dername)) = 'pvsystem' then
             begin
-                SetLength(cBuffer, 7);
-                dername := DERNameList.Strings[i - 1];
+                DERElem := PVSysClass.Find(StripClassName(dername));
 
-                if StripExtension(AnsiLowerCase(dername)) = 'pvsystem' then
+                if Assigned(DERElem) then
                 begin
-                    PVSys := PVSysClass.Find(StripClassName(dername));
-
-                    if Assigned(PVSys) then
+                    if DERElem.Enabled() then //TODO: check if there is documentation mentioning that enabled elements are not added to the list
                     begin
-                        if PVSys.Enabled() then
-                            FDERPointerList.Add(PVSys)
-                    end
-                    else
-                    begin
-                        DoSimpleMsg('Error: PVSystem Element "%s" not found.', [dername], 14403);
-                        Exit;
-                    end;
-
-                end
-                else
-                if StripExtension(AnsiLowerCase(dername)) = 'storage' then
-                begin
-                    Storage := StorageClass.Find(StripClassName(dername));
-
-                    if Assigned(Storage) then
-                    begin
-                        if Storage.Enabled() then
-                            FDERPointerList.Add(Storage)
-                    end
-                    else
-                    begin
-                        DoSimpleMsg('Error: Storage Element "%s" not found.', [dername], 14403);
-                        Exit;
+                        ControlledElements[elemCount] := DERElem;
+                        Inc(elemCount);
                     end;
                 end
                 else
-                if DSS_CAPI_EXT_ERRORS then
                 begin
-                    DoSimpleMsg('Error: Unexpected element type in "%s"; a PVSystem or Storage element is required.', [dername], 14404);
+                    SetLength(ControlledElements, 0);
+                    DoSimpleMsg('Error: PVSystem Element "%s" not found.', [dername], 14403);
                     Exit;
                 end;
+            end
+            else
+            if StripExtension(AnsiLowerCase(dername)) = 'storage' then
+            begin
+                DERElem := StorageClass.Find(StripClassName(dername));
+
+                if Assigned(DERElem) then
+                begin
+                    if DERElem.Enabled() then
+                    begin
+                        ControlledElements[elemCount] := DERElem;
+                        Inc(elemCount);
+                    end;
+                end
+                else
+                begin
+                    SetLength(ControlledElements, 0);
+                    DoSimpleMsg('Error: Storage Element "%s" not found.', [dername], 14403);
+                    Exit;
+                end;
+            end
+            else
+            if DSS_CAPI_EXT_ERRORS then
+            begin
+                SetLength(ControlledElements, 0);
+                DoSimpleMsg('Error: Unexpected element type in "%s"; a PVSystem or Storage element is required.', [dername], 14404);
+                Exit;
             end;
         end;
     end
     else
     begin
         // Search through the entire circuit for enabled PVSystem and Storage objects and add them to the list
+        SetLength(ControlledElements, PVSysClass.ElementCount() + StorageClass.ElementCount());
 
         // Adding PVSystem elements
         for i := 1 to PVSysClass.ElementCount() do
         begin
-            PVSys := PVSysClass.ElementList.Get(i);
-            if PVSys.Enabled() then
-                FDERPointerList.Add(PVSys);
-            DERNameList.Add(PVSys.FullName());
+            DERElem := PVSysClass.ElementList.Get(i);
+            if DERElem.Enabled() then
+            begin
+                ControlledElements[elemCount] := DERElem;
+                Inc(elemCount);
+            end;
+            DERNameList.Add(DERElem.FullName());
         end;
         // Adding Storage elements
         for i := 1 to StorageClass.ElementCount() do
         begin
-            Storage := StorageClass.ElementList.Get(i);
-            if Storage.Enabled() then
-                FDERPointerList.Add(Storage);
-            DERNameList.Add(Storage.FullName());
+            DERElem := StorageClass.ElementList.Get(i);
+            if DERElem.Enabled() then
+            begin
+                ControlledElements[elemCount] := DERElem;
+                Inc(elemCount);
+            end;
+            DERNameList.Add(DERElem.FullName());
         end;
-
-        FListSize := FDERPointerList.Count;
-
-        SetLength(ControlledElements, FListSize + 1);
-        SetLength(CtrlVars, FListSize + 1);
     end;
 
+    // Clip the array length (in case of disabled elements)
+    SetLength(ControlledElements, elemCount);
+    // initialise CtrlVars in lockstep with ControlledElements (previously FDERPointerList) (enabled DERs only).
+    SetLength(CtrlVars, elemCount);
+
     // Initialize arrays
-    for i := 1 to FlistSize do
+    for i := 0 to High(ControlledElements) do
     begin
-        DERElem := FDERPointerList.Get(i);
+        DERElem := ControlledElements[i];
         with CtrlVars[i] do
         begin
             // Sets the constants for the PI controller
@@ -2412,10 +2425,12 @@ begin
             QDesiredWV := 0.0;
             QOld := -1.0;
             QOldVV := -1.0;
-            if PVSys = nil then
+
+            if DERElem = nil then
                 QOldAVR := 0.0
             else
-                QOldAVR := -PVSys.PVSystemVars.FkvarLimitNeg / 2.0;
+                QOldAVR := -DERElem.GetkvarLimitNeg() / 2.0;
+
             QOldDRC := -1.0;
             QOldVVDRC := -1.0;
             QDesiredDRC := 0.0;
@@ -2500,7 +2515,7 @@ begin
     end;
 
     // RecalcElementData(); -- MakeDERList is only called FROM RecalcElementData, no need to call it again.
-    if FDERPointerList.Count > 0 then
+    if Length(ControlledElements) > 0 then
         Result := TRUE;
 end;
 
@@ -2533,7 +2548,7 @@ begin
             FVpuSolutionIdx := FVpuSolutionIdx + 1;
     end;
 
-    for j := 1 to FDERPointerList.Count do
+    for j := 0 to High(ControlledElements) do
     begin
         if (DSS_EXTENSIONS_COMPAT and ord(DSSCompatFlag.InvControlDeltaV)) <> 0 then
         begin
@@ -2548,6 +2563,9 @@ begin
         end;
 
         DERElem := ControlledElements[j];
+        if (DERElem = NIL) or (not DERElem.Enabled) then
+            continue;
+
         with CtrlVars[j] do
         begin
             BasekV := FVBase / 1000.0;

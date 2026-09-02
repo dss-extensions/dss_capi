@@ -372,6 +372,7 @@ type
         function VariableName(i: Integer): String; OVERRIDE;
 
         procedure SetNominalDEROutput(); OVERRIDE;
+        function GetkvarLimitNeg(): Double; OVERRIDE;
 
         procedure ResetRegisters();
         procedure TakeSample();
@@ -3504,6 +3505,11 @@ end;
 procedure TStorageObj.SetPFPriority(value: Boolean);
 begin
     StorageVars.PF_Priority := value;
+end;
+
+function TStorageObj.GetkvarLimitNeg(): Double; // Used in InvControl's initialization
+begin
+    Result := StorageVars.Fkvarlimitneg;
 end;
 
 procedure TStorageObj.StateToJSON(joptions: Integer; var json: TJSONObject);
