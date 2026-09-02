@@ -1232,8 +1232,11 @@ begin
                 if st.OperationCount > NumReclose then
                 begin
                     st.LockedOut := true;
-                    if SinglePhLockout and ShowEventLog then
-                        AppendtoEventLog(FullName(), Format('Phase %d opened on %s (1ph trip) & locked out (1ph lockout)', [PhIdx, st.Target]))
+                    if SinglePhLockout then
+                    begin
+                        if ShowEventLog then
+                            AppendtoEventLog(FullName(), Format('Phase %d opened on %s (1ph trip) & locked out (1ph lockout)', [PhIdx, st.Target]));
+                    end
                     else
                     begin
                         if ShowEventLog then
@@ -1385,6 +1388,9 @@ end;
 procedure TRelayObj.Sample();
 begin
     SyncState(true);
+
+    if DebugTrace then
+        AppendtoEventLog('Debug Sample: ' + FullName(), Format('FPresentState: %s ', [PropertyValue(ord(TProp.State))]));
 
     case ControlType of
         TRelayType.Current:

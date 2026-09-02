@@ -755,8 +755,11 @@ begin
                 if st.OperationCount > NumReclose then
                 begin
                     st.LockedOut := true;
-                    if SinglePhLockout and ShowEventLog then
-                        AppendtoEventLog(FullName(), Format('Phase %d opened on %s (1ph trip) & locked out (1ph lockout)', [PhIdx, st.Target]))
+                    if SinglePhLockout then
+                    begin
+                        if ShowEventLog then
+                            AppendtoEventLog(FullName(), Format('Phase %d opened on %s (1ph trip) & locked out (1ph lockout)', [PhIdx, st.Target]));
+                    end
                     else
                     begin
                         if ShowEventLog then
