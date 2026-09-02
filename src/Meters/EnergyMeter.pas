@@ -2380,84 +2380,113 @@ begin
     Result := TRUE;
 end;
 
+function getToBusRef(Local_node: TCktTreeNode): Integer;
+// Implements a general case for getting ToBusReference from TreeNode including
+// the case in which the PDE has more than 2 terminals. This prevents us from
+// having to modify more specific functions
+begin
+    result := Local_node.GetToBusReference();
+    while result < 0 do  // Means it has more than 2 terminals (maybe transformer).
+        result := Local_node.GetToBusReference();
+end;
 
 procedure TEnergyMeterObj.InterpolateCoordinates();
 // Start at the ends of the zone and work toward the start
 // interpolating between known coordinates
 var
-    i, BusRef,
-    FirstCoordRef, SecondCoordRef,
-    Linecount: Integer;
-    PresentNode, StartNode: TCktTreeNode;
+    i, k, offset, FirstCoordRef, SecondCoordRef, Linecount: Integer;
+    PresentNode, StartNode, j: TCktTreeNode;
     CktElem: TDSSCktElement;
     buses: PBusArray;
+    topo: TCktTree;
 begin
     if not CheckBranchList(529) then
         Exit;
 
     buses := ActiveCircuit.Buses;
-
-    for i := 1 to Branchlist.ZoneEndsList.NumEnds do
+    // The idea is to get the references to the buses without BusCoords only instead
+    // of going for all of the zone ends, this may save some time and provide more options
+    topo := ActiveCircuit.GetTopology();
+    for i := 1 to ActiveCircuit.NumBuses do
     begin
-        Busref := Branchlist.ZoneEndsList.Get(i, PresentNode);
-
-        FirstCoordRef := BusRef;
-        SecondCoordRef := FirstCoordRef;  // so compiler won't issue stupid warning
-        // Find a bus with a coordinate
-        if not buses[BusRef].CoordDefined then
+        if (not buses[i].CoordDefined) and (i > 1) then
         begin
-            while not buses[PresentNode.FromBusReference].CoordDefined do
+            // This case means the bus has no coords and is not the sourcebus
+            // Here we are looking for the branch containing the bus
+            j := topo.First;
+            while j <> nil do
             begin
-                PresentNode := PresentNode.ParentBranch();
-                if PresentNode = NIL then
-                    Break;
-            end;
-            if PresentNode <> NIL then
-                FirstCoordRef := PresentNode.FromBusReference;
+                PresentNode := topo.PresentBranch;
+                offset := getToBusRef(PresentNode);
+                if (offset = i) then
+                    break;
+                j := topo.GoForward;
         end;
 
-        while PresentNode <> NIL do
-        begin
-            // Back up until we find another Coord defined
-            LineCount := 0; // number of line segments in this segment
             StartNode := PresentNode;
             CktElem := PresentNode.CktObject;
-            if FirstCoordRef <> PresentNode.FromBusReference then
+
+            LineCount := 1;
+            // Here the idea is to find a PDE with Coords at both ends
+            offset := getToBusRef(PresentNode);
+
+            while not buses[offset].CoordDefined do
             begin 
-                // Handle special case for end branch
-                if buses[PresentNode.FromBusReference].CoordDefined then
-                    FirstCoordRef := PresentNode.FromBusReference
-                else
-                    Inc(LineCount);
+                PresentNode := PresentNode.ParentBranch;
+                if PresentNode = nil then
+                    break;
+                offset := getToBusRef(PresentNode);
+                inc(LineCount);
             end;
 
-            repeat
-                Include(CktElem.Flags, Flg.Checked);
-                PresentNode := PresentNode.ParentBranch();
-                if PresentNode = NIL then
-                    Break;
-                CktElem := PresentNode.CktObject;
-                SecondCoordRef := PresentNode.FromBusReference;
-                Inc(LineCount);
-            until buses[SecondCoordRef].CoordDefined or (Flg.Checked in CktElem.Flags);
-
-            if (PresentNode <> NIL) and (LineCount > 1) then
-                if buses[SecondCoordRef].CoordDefined then
+            if not (PresentNode = nil) then
                 begin
-                    CalcBusCoordinates(StartNode, FirstCoordRef, SecondCoordRef, LineCount);
+                SecondCoordRef := getToBusRef(PresentNode);
+                // Now check the upper node
+                while not buses[PresentNode.FromBusReference].CoordDefined do
+                begin
+                    PresentNode := PresentNode.ParentBranch;
+                    if PresentNode = nil then
+                        break;
+                    inc(LineCount);
+                end;
+
+                FirstCoordRef := PresentNode.FromBusReference;
+                // Now we expect both terminals of the PDE found has coords
+                if not (PresentNode = nil) then
+                    CalcBusCoordinates(StartNode, FirstCoordRef, SecondCoordRef, LineCount)
+            end;
                 end
                 else
-                    Break; // While - went as far as we could go this way
+        begin
+            if (not buses[i].CoordDefined) then
+            begin
+                // In this case, means that the bus is the first one and does not have buscoords, it is special,
+                // since there is nothing upstream this bus. The strategy is to assign coords close to the first bus
+                // with coords in the model for the first bus, if no coords are available, then we assign 0,0 as the reference
+                buses[i].x := 0.0;
+                buses[i].y := 0.0;
+                buses[i].CoordDefined := true;
+                for k := 2 to ActiveCircuit.NumBuses do
+                begin
 
-            FirstCoordRef := SecondCoordRef;
+                    if buses[k].CoordDefined then
+                    begin
+                        buses[i].x := buses[k].x * (1.00001);
+                        buses[i].y := buses[k].y * (1.00001);
+                        break;
         end;
-    end; // For
+                end;
+            end;
+        end;
+    end;
 end;
 
 procedure TEnergyMeterObj.CalcBusCoordinates(StartBranch: TCktTreeNode; FirstCoordRef, SecondCoordref, LineCount: Integer);
 var
-    X, Y, Xinc, Yinc: Double;
+    X, Y, Xinc, Yinc, c_max: Double;
     buses: PBusArray;
+    bref: Integer;
 begin
     if LineCount = 1 then
         Exit;  // Nothing to do!
@@ -2467,28 +2496,43 @@ begin
     Xinc := (buses[FirstCoordref].X - buses[SecondCoordRef].X) / LineCount;
     Yinc := (buses[FirstCoordref].Y - buses[SecondCoordRef].Y) / LineCount;
 
-    X := buses[FirstCoordref].X;
-    Y := buses[FirstCoordref].Y;
+    c_max := max(abs(Xinc), abs(Yinc));
+
+    if Xinc = 0 then
+        Xinc := random(2) * c_max;
+    if Yinc = 0 then
+        Yinc := random(2) * c_max;
+
+    X := buses[SecondCoordRef].X;
+    Y := buses[SecondCoordRef].Y;
 
     // Either start with the "to" end of StartNode or the "from" end;
-    if FirstCoordRef <> StartBranch.FromBusReference then
+    bref := getToBusRef(StartBranch);
+    if bref < 0 then
+        Exit;
+    
+    if FirstCoordRef <> bref then
     begin  // Start with "to" end
-        X := X - Xinc;
-        Y := Y - Yinc;
-        buses[StartBranch.FromBusReference].X := X;
-        buses[StartBranch.FromBusReference].Y := Y;
-        buses[StartBranch.FromBusReference].CoordDefined := TRUE;
+        X -= Xinc;
+        Y += Yinc;
+        buses[bref].X := X;
+        buses[bref].Y := Y;
+        buses[bref].CoordDefined := true;
         Dec(LineCount);
     end;
 
     while LineCount > 1 do
     begin
-        X := X - Xinc;
-        Y := Y - Yinc;
+        X -= Xinc;
+        Y += Yinc;
         StartBranch := StartBranch.ParentBranch(); // back up the tree
-        buses[StartBranch.FromBusReference].X := X;
-        buses[StartBranch.FromBusReference].Y := Y;
-        buses[StartBranch.FromBusReference].CoordDefined := TRUE;
+        bref := getToBusRef(StartBranch);
+        if bref >= 0 then
+        begin
+            buses[bref].X := X;
+            buses[bref].Y := Y;
+            buses[bref].CoordDefined := true;
+        end;
         Dec(LineCount);
     end;
 end;
