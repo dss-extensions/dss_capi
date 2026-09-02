@@ -2095,7 +2095,7 @@ begin
                         Inc(ZoneListCounter);  // Lets ignore disabled devices and non-PD elements
                         continue;
                     end;
-                    BranchList.AddNewChild(TestElement, TestCE.Terminals[0].BusRef, 1); // add it as a child to the previous element
+                    BranchList.AddNewChild(TestCE, TestCE.Terminals[0].BusRef, 1); // add it as a child to the previous element
                     break; // Can't do reductions if manually spec'd
                 end; // while
             end;
@@ -2421,7 +2421,7 @@ begin
                 if (offset = i) then
                     break;
                 j := topo.GoForward;
-        end;
+            end;
 
             StartNode := PresentNode;
             CktElem := PresentNode.CktObject;
@@ -2431,7 +2431,7 @@ begin
             offset := getToBusRef(PresentNode);
 
             while not buses[offset].CoordDefined do
-            begin 
+            begin
                 PresentNode := PresentNode.ParentBranch;
                 if PresentNode = nil then
                     break;
@@ -2440,7 +2440,7 @@ begin
             end;
 
             if not (PresentNode = nil) then
-                begin
+            begin
                 SecondCoordRef := getToBusRef(PresentNode);
                 // Now check the upper node
                 while not buses[PresentNode.FromBusReference].CoordDefined do
@@ -2456,8 +2456,8 @@ begin
                 if not (PresentNode = nil) then
                     CalcBusCoordinates(StartNode, FirstCoordRef, SecondCoordRef, LineCount)
             end;
-                end
-                else
+        end
+        else
         begin
             if (not buses[i].CoordDefined) then
             begin
@@ -2475,7 +2475,7 @@ begin
                         buses[i].x := buses[k].x * (1.00001);
                         buses[i].y := buses[k].y * (1.00001);
                         break;
-        end;
+                    end;
                 end;
             end;
         end;
