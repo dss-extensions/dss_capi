@@ -50,6 +50,9 @@ typedef struct
     int32_t mapErrors;
     int32_t apiLevel;
 
+    // Local data pointers used by some extra functions
+    double *local_DataPtr_PDouble;
+
     // C-API pointer data (GR mode)
     double *GR_DataPtr_PDouble;
     int32_t *GR_DataPtr_PInteger;

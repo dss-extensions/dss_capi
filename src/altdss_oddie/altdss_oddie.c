@@ -565,6 +565,9 @@ ALTDSS_ODDIE_DLL void ctx_Dispose(const void *ctx)
     {
         return;
     }
+
+    ctx_DSS_DisposeGRData(ctx);
+
     OddieContext* oddie_ctx = (OddieContext*) ctx;
 #ifdef WIN32
     HMODULE dll_handle = oddie_ctx->dll_handle;
@@ -677,6 +680,18 @@ void oddie_error_not_available(OddieContext* ctx, const char* funcname)
     ctx->error_number = 3;
     strncpy(ctx->error_desc, "(Oddie) Not available on this version of the DSS engine: ", DSS_ERR_NUM_CHR);
     strncat(ctx->error_desc, funcname, DSS_ERR_NUM_CHR - 20);
+}
+
+void oddie_dispose_ctx_local_data(const void* ctx)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+    
+    if (oddie_ctx->local_DataPtr_PDouble)
+    {
+        free(oddie_ctx->local_DataPtr_PDouble);
+        oddie_ctx->local_DataPtr_PDouble = NULL;
+    }
 }
 
 int32_t oddie_check_vararray_complex(OddieContext* ctx, void *ptr, int32_t ptrType, int32_t *ptrSize)
@@ -1310,7 +1325,10 @@ ALTDSS_ODDIE_DLL void DSS_Dispose_String(const char* S)
 
 ALTDSS_ODDIE_DLL void ctx_DSS_DisposeGRData(const void* ctx)
 {
-    // do nothing; we don't control that data
+    // Check if we have local data to free
+    oddie_dispose_ctx_local_data(ctx);
+
+    // do nothing with pointers from OpenDSS; we don't control that data
 }
 
 ALTDSS_ODDIE_DLL uint16_t ctx_YMatrix_Get_SystemYChanged(const void* ctx)
@@ -14444,6 +14462,57 @@ ALTDSS_ODDIE_DLL void ctx_Transformers_Get_LossesByType_GR(const void* ctx)
     ctx_Transformers_Get_LossesByType(ctx, &((OddieContext*) ctx)->GR_DataPtr_PDouble, &((OddieContext*) ctx)->GR_Counts_PDouble[0]);
 }
 
+ALTDSS_ODDIE_DLL void ctx_Transformers_Get_AllLossesByType(const void* ctx, double** ResultPtr, int32_t* ResultDims)
+{
+    CTX_OR_PRIME
+    OddieContext* oddie_ctx = (OddieContext*) ctx;
+
+    int32_t num_tr = ctx_Transformers_Get_Count(ctx);
+    int32_t num_values = num_tr * 2 * 3;
+    int32_t idx = 0;
+    int32_t i = 0;
+    int32_t local_dims[4] = {3, 3, 0, 0};
+    double *ptr; // our output
+    double *odss_ptr = NULL; // output from OpenDSS, will replace the actual pointer.
+
+    if (num_tr == 0)
+    {
+        // Nothing to do
+        ResultDims[0] = 0;
+        return;    
+    }
+
+    oddie_dispose_ctx_local_data(ctx);
+    oddie_ctx->local_DataPtr_PDouble = calloc(num_values, sizeof(double));
+    
+    for (idx = ctx_Transformers_Get_First(ctx), ptr = oddie_ctx->local_DataPtr_PDouble; idx != 0; idx = ctx_Transformers_Get_Next(ctx))
+    {
+        ctx_CktElement_Get_AllLosses(ctx, &odss_ptr, &local_dims[0]);
+        if (local_dims[0])
+        {
+            for (i = 0; i < 6; ++i)
+            {
+                *ptr = odss_ptr[i];
+                ++ptr;
+            }
+        }
+    }
+
+    *ResultPtr = oddie_ctx->local_DataPtr_PDouble;
+    ResultDims[0] = num_values;
+    ResultDims[1] = ResultDims[0];
+    ResultDims[2] = 3;
+    ResultDims[3] = num_tr;
+
+    // Leave zeroes at the end, if there are disabled elements.
+}
+
+ALTDSS_ODDIE_DLL void ctx_Transformers_Get_AllLossesByType_GR(const void* ctx)
+{
+    CTX_OR_PRIME
+    ctx_Transformers_Get_AllLossesByType(ctx, &((OddieContext*) ctx)->GR_DataPtr_PDouble, &((OddieContext*) ctx)->GR_Counts_PDouble[0]);
+}
+
 ALTDSS_ODDIE_DLL void ctx_Vsources_Get_AllNames(const void* ctx, char*** ResultPtr, int32_t* ResultDims)
 {
     CTX_OR_PRIME
@@ -15914,18 +15983,6 @@ ALTDSS_ODDIE_DLL const char* ctx_Text_Get_Command(const void* ctx)
     CTX_OR_PRIME
     oddie_error_not_implemented((OddieContext*) ctx, "Text_Get_Command");
     return NULL;
-}
-
-ALTDSS_ODDIE_DLL void ctx_Transformers_Get_AllLossesByType(const void* ctx, double** ResultPtr, int32_t* ResultDims)
-{
-    CTX_OR_PRIME
-    oddie_error_not_implemented((OddieContext*) ctx, "Transformers_Get_AllLossesByType");
-}
-
-ALTDSS_ODDIE_DLL void ctx_Transformers_Get_AllLossesByType_GR(const void* ctx)
-{
-    CTX_OR_PRIME
-    oddie_error_not_implemented((OddieContext*) ctx, "Transformers_Get_AllLossesByType");
 }
 
 ALTDSS_ODDIE_DLL int32_t ctx_Transformers_Get_idx(const void* ctx)
