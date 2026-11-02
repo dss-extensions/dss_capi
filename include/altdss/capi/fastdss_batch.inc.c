@@ -2077,3 +2077,178 @@ void SimpleBatch_Call(FastDSSBatchAux* batch, altdss_func_v_cvp scalarFunc)
     }
 }
 
+void SimpleBatch_Set_Z128(FastDSSBatchAux* batch, altdss_func_v_cvp_cf64p_i32 scalarFunc, int32_t valueCount, double* arg1)
+{
+    /*
+    Example function: Reactors_Set_Z 
+    Total functions: 4
+    */
+    altdss_func_i32_cvp ffirst, fnext, fcount;
+    if (!SimpleBatch_SetupFuncs(batch, &ffirst, &fnext, &fcount))
+    {
+        return;
+    }
+    
+    void *ctx = batch->ctx;
+    int32_t expectedCount = fcount(batch);
+    int32_t idx;
+    const AltDSSCAPI* dss = batch->dss;
+    int32_t *errorPtr = dss->Error_Get_NumberPtr(ctx);
+    ptrdiff_t valuePtrStep = (valueCount != -1) ? 2 : 0;
+
+    if (*errorPtr)
+    {
+        return;
+    }
+    if (expectedCount <= 0)
+    {
+        return;
+    }
+    if (((valueCount != -1) && (valueCount < expectedCount)))
+    {
+        simpleBatch_ErrorArgSizes(dss, ctx, errorPtr);
+        return;
+    }
+    for (idx = ffirst(batch); idx && !*errorPtr; idx = fnext(batch))
+    {
+        scalarFunc(ctx, arg1, 2);
+        if (*errorPtr)
+        {
+            break;
+        }
+        arg1 += valuePtrStep;
+    }
+}
+
+void SimpleBatch_Set_Z128s(FastDSSBatchAux* batch, altdss_func_v_cvp_cf64p_i32 scalarFunc, int32_t valueCount, double** arg1, int32_t* arg2)
+{
+    /*
+    Example function: Lines_Set_Yprim 
+    Total functions: 1
+    */
+    altdss_func_i32_cvp ffirst, fnext, fcount;
+    if (!SimpleBatch_SetupFuncs(batch, &ffirst, &fnext, &fcount))
+    {
+        return;
+    }
+    
+    void *ctx = batch->ctx;
+    int32_t expectedCount = fcount(batch);
+    int32_t idx;
+    const AltDSSCAPI* dss = batch->dss;
+    int32_t *errorPtr = dss->Error_Get_NumberPtr(ctx);
+    ptrdiff_t valuePtrStep = (valueCount != -1) ? 1 : 0;
+
+    if (*errorPtr)
+    {
+        return;
+    }
+    if (expectedCount <= 0)
+    {
+        return;
+    }
+    if (((valueCount != -1) && (valueCount < expectedCount)))
+    {
+        simpleBatch_ErrorArgSizes(dss, ctx, errorPtr);
+        return;
+    }
+    for (idx = ffirst(batch); idx && !*errorPtr; idx = fnext(batch))
+    {
+        scalarFunc(ctx, *arg1, *arg2);
+        if (*errorPtr)
+        {
+            break;
+        }
+        arg1 += valuePtrStep;
+        arg2 += valuePtrStep;
+    }
+}
+
+void SimpleBatch_Set_F64s(FastDSSBatchAux* batch, altdss_func_v_cvp_cf64p_i32 scalarFunc, int32_t valueCount, double** arg1, int32_t* arg2)
+{
+    /*
+    Example function: LineCodes_Set_Cmatrix 
+    Total functions: 25
+    */
+    altdss_func_i32_cvp ffirst, fnext, fcount;
+    if (!SimpleBatch_SetupFuncs(batch, &ffirst, &fnext, &fcount))
+    {
+        return;
+    }
+    
+    void *ctx = batch->ctx;
+    int32_t expectedCount = fcount(batch);
+    int32_t idx;
+    const AltDSSCAPI* dss = batch->dss;
+    int32_t *errorPtr = dss->Error_Get_NumberPtr(ctx);
+    ptrdiff_t valuePtrStep = (valueCount != -1) ? 1 : 0;
+
+    if (*errorPtr)
+    {
+        return;
+    }
+    if (expectedCount <= 0)
+    {
+        return;
+    }
+    if (((valueCount != -1) && (valueCount < expectedCount)))
+    {
+        simpleBatch_ErrorArgSizes(dss, ctx, errorPtr);
+        return;
+    }
+    for (idx = ffirst(batch); idx && !*errorPtr; idx = fnext(batch))
+    {
+        scalarFunc(ctx, *arg1, *arg2);
+        if (*errorPtr)
+        {
+            break;
+        }
+        arg1 += valuePtrStep;
+        arg2 += valuePtrStep;
+    }
+}
+
+void SimpleBatch_Set_I32s(FastDSSBatchAux* batch, altdss_func_v_cvp_ci32p_i32 scalarFunc, int32_t valueCount, int32_t** arg1, int32_t* arg2)
+{
+    /*
+    Example function: Capacitors_Set_States 
+    Total functions: 2
+    */
+    altdss_func_i32_cvp ffirst, fnext, fcount;
+    if (!SimpleBatch_SetupFuncs(batch, &ffirst, &fnext, &fcount))
+    {
+        return;
+    }
+    
+    void *ctx = batch->ctx;
+    int32_t expectedCount = fcount(batch);
+    int32_t idx;
+    const AltDSSCAPI* dss = batch->dss;
+    int32_t *errorPtr = dss->Error_Get_NumberPtr(ctx);
+    ptrdiff_t valuePtrStep = (valueCount != -1) ? 1 : 0;
+
+    if (*errorPtr)
+    {
+        return;
+    }
+    if (expectedCount <= 0)
+    {
+        return;
+    }
+    if (((valueCount != -1) && (valueCount < expectedCount)))
+    {
+        simpleBatch_ErrorArgSizes(dss, ctx, errorPtr);
+        return;
+    }
+    for (idx = ffirst(batch); idx && !*errorPtr; idx = fnext(batch))
+    {
+        scalarFunc(ctx, *arg1, *arg2);
+        if (*errorPtr)
+        {
+            break;
+        }
+        arg1 += valuePtrStep;
+        arg2 += valuePtrStep;
+    }
+}
+

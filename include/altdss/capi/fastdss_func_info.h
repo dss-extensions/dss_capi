@@ -87,7 +87,10 @@ enum {
     fastdss_types_i32_i32,
     fastdss_types_str,
     fastdss_types_strs,
-    fastdss_types_z64
+    fastdss_types_z128,
+    fastdss_types_z128s,
+    fastdss_types_f64s,
+    fastdss_types_i32s
 };
 
 enum FastDSSCollection {
