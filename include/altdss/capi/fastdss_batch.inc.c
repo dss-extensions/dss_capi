@@ -520,7 +520,7 @@ void SimpleBatch_Get_F64s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
             }
             else
             {
-                limit = maxNodeNum + 1;
+                limit = maxNodeNum;
             }
             if (batch->limit > 0 && batch->limit < limit)
             {
@@ -554,6 +554,7 @@ void SimpleBatch_Get_F64s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
                         {
                             *outPtr = *tmpDataPtr;
                         }
+                        outPtr += (limit - conductors);
                     }
                     if (!ownerIdxPtr)
                     {
@@ -587,7 +588,7 @@ void SimpleBatch_Get_F64s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
                 {
                     for (c = 0; c < conductors; ++c)
                     {
-                        condOffset = nodeOrderPtr[c];
+                        condOffset = (nodeOrderPtr[n * conductors + c] - 1);
                         if (condOffset < limit)
                         {
                             *(outPtr + condOffset) = *(tmpDataPtr + c);
@@ -790,7 +791,7 @@ void SimpleBatch_Get_F64s_F64F64I32(FastDSSBatchAux* batch, altdss_func_v_cvp_f6
             }
             else
             {
-                limit = maxNodeNum + 1;
+                limit = maxNodeNum;
             }
             if (batch->limit > 0 && batch->limit < limit)
             {
@@ -824,6 +825,7 @@ void SimpleBatch_Get_F64s_F64F64I32(FastDSSBatchAux* batch, altdss_func_v_cvp_f6
                         {
                             *outPtr = *tmpDataPtr;
                         }
+                        outPtr += (limit - conductors);
                     }
                     arg1 += valuePtrStep;
                     arg2 += valuePtrStep;
@@ -860,7 +862,7 @@ void SimpleBatch_Get_F64s_F64F64I32(FastDSSBatchAux* batch, altdss_func_v_cvp_f6
                 {
                     for (c = 0; c < conductors; ++c)
                     {
-                        condOffset = nodeOrderPtr[c];
+                        condOffset = (nodeOrderPtr[n * conductors + c] - 1);
                         if (condOffset < limit)
                         {
                             *(outPtr + condOffset) = *(tmpDataPtr + c);
@@ -922,7 +924,7 @@ void SimpleBatch_Get_Z128s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
     int32_t condOffset;
     double* tmpDataPtr;
     double* tmpOutPtr;
-    int32_t limit = batch->limit;
+    int32_t limit = batch->limit * 2;
     if (*errorPtr)
     {
         return;
@@ -982,7 +984,8 @@ void SimpleBatch_Get_Z128s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
         case BatchMode_Matrix:
             if (limit <= 0)
             {
-                batch->limit = limit = 3;
+                batch->limit = 3;
+                limit = batch->limit * 2;
             }
             simpleBatch_InitMatrixZ128(batch, expectedCount, false);
             outPtr = *batch->f64Ptr;
@@ -1052,13 +1055,14 @@ void SimpleBatch_Get_Z128s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
             }
             else
             {
-                limit = maxNodeNum + 1;
+                limit = maxNodeNum;
             }
             if (batch->limit > 0 && batch->limit < limit)
             {
                 limit = batch->limit;
             }
             batch->limit = limit;
+            limit *= 2;
 
             // Allocate outputs
             simpleBatch_InitMatrixZ128(batch, totalTerms, collectTerminalOwner);
@@ -1105,6 +1109,7 @@ void SimpleBatch_Get_Z128s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
             // batch->mode == BatchMode_TerminalMatrixNN
             int32_t *nodeOrderPtr = NULL;
             int32_t nodeOrderCnt[4] = {0, 0, 0, 0};
+
             for (idx = ffirst(batch); idx && !*errorPtr; idx = fnext(batch))
             {
                 arrayFunc(ctx);
@@ -1121,15 +1126,15 @@ void SimpleBatch_Get_Z128s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
                 {
                     for (c = 0; c < conductors; ++c)
                     {
-                        condOffset = nodeOrderPtr[c];
+                        condOffset = 2 * (nodeOrderPtr[n * conductors + c] - 1);
                         if (condOffset < limit)
                         {
-                            tmpOutPtr = outPtr + 2 * condOffset;
-                            *tmpOutPtr++ = *tmpDataPtr++;
-                            *tmpOutPtr = *tmpDataPtr++;
+                            tmpOutPtr = outPtr + condOffset;
+                            *tmpOutPtr++ = *(tmpDataPtr + 2 * c);
+                            *tmpOutPtr = *(tmpDataPtr + 2 * c + 1);
                         }
                     }
-                    tmpDataPtr += conductors;
+                    tmpDataPtr += 2 * conductors;
                     outPtr += limit;
                 }
                 if (!ownerIdxPtr)
@@ -1183,7 +1188,7 @@ void SimpleBatch_Get_Z128s_F64F64I32(FastDSSBatchAux* batch, altdss_func_v_cvp_f
     int32_t condOffset;
     double* tmpDataPtr;
     double* tmpOutPtr;
-    int32_t limit = batch->limit;
+    int32_t limit = batch->limit * 2;
     if (*errorPtr)
     {
         return;
@@ -1254,7 +1259,8 @@ void SimpleBatch_Get_Z128s_F64F64I32(FastDSSBatchAux* batch, altdss_func_v_cvp_f
         case BatchMode_Matrix:
             if (limit <= 0)
             {
-                batch->limit = limit = 3;
+                batch->limit = 3;
+                limit = batch->limit * 2;
             }
             simpleBatch_InitMatrixZ128(batch, expectedCount, false);
             outPtr = *batch->f64Ptr;
@@ -1327,13 +1333,14 @@ void SimpleBatch_Get_Z128s_F64F64I32(FastDSSBatchAux* batch, altdss_func_v_cvp_f
             }
             else
             {
-                limit = maxNodeNum + 1;
+                limit = maxNodeNum;
             }
             if (batch->limit > 0 && batch->limit < limit)
             {
                 limit = batch->limit;
             }
             batch->limit = limit;
+            limit *= 2;
 
             // Allocate outputs
             simpleBatch_InitMatrixZ128(batch, totalTerms, collectTerminalOwner);
@@ -1383,6 +1390,7 @@ void SimpleBatch_Get_Z128s_F64F64I32(FastDSSBatchAux* batch, altdss_func_v_cvp_f
             // batch->mode == BatchMode_TerminalMatrixNN
             int32_t *nodeOrderPtr = NULL;
             int32_t nodeOrderCnt[4] = {0, 0, 0, 0};
+
             for (idx = ffirst(batch); idx && !*errorPtr; idx = fnext(batch))
             {
                 arrayFunc(ctx, *arg1, *arg2, *arg3);
@@ -1399,15 +1407,15 @@ void SimpleBatch_Get_Z128s_F64F64I32(FastDSSBatchAux* batch, altdss_func_v_cvp_f
                 {
                     for (c = 0; c < conductors; ++c)
                     {
-                        condOffset = nodeOrderPtr[c];
+                        condOffset = 2 * (nodeOrderPtr[n * conductors + c] - 1);
                         if (condOffset < limit)
                         {
-                            tmpOutPtr = outPtr + 2 * condOffset;
-                            *tmpOutPtr++ = *tmpDataPtr++;
-                            *tmpOutPtr = *tmpDataPtr++;
+                            tmpOutPtr = outPtr + condOffset;
+                            *tmpOutPtr++ = *(tmpDataPtr + 2 * c);
+                            *tmpOutPtr = *(tmpDataPtr + 2 * c + 1);
                         }
                     }
-                    tmpDataPtr += conductors;
+                    tmpDataPtr += 2 * conductors;
                     outPtr += limit;
                 }
                 arg1 += valuePtrStep;
@@ -1592,7 +1600,7 @@ void SimpleBatch_Get_I32s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
             }
             else
             {
-                limit = maxNodeNum + 1;
+                limit = maxNodeNum;
             }
             if (batch->limit > 0 && batch->limit < limit)
             {
@@ -1613,12 +1621,12 @@ void SimpleBatch_Get_I32s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
                     {
                         break;
                     }
-                    conductors = countPtr[2];
+                    conductors = countPtr[3];
                     if (conductors > limit)
                     {
                         conductors = limit;
                     }
-                    terminals = countPtr[3];
+                    terminals = countPtr[2];
                     tmpDataPtr = *dataPtr;
                     for (n = 0; n < terminals; n++)
                     {
@@ -1626,6 +1634,7 @@ void SimpleBatch_Get_I32s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
                         {
                             *outPtr = *tmpDataPtr;
                         }
+                        outPtr += (limit - conductors);
                     }
                     if (!ownerIdxPtr)
                     {
@@ -1650,8 +1659,8 @@ void SimpleBatch_Get_I32s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
                 {
                     break;
                 }
-                conductors = countPtr[2];
-                terminals = countPtr[3];
+                conductors = countPtr[3];
+                terminals = countPtr[2];
                 tmpDataPtr = *dataPtr;
                 dss->CktElement_Get_NodeOrder(ctx, &nodeOrderPtr, nodeOrderCnt);
 
@@ -1659,7 +1668,7 @@ void SimpleBatch_Get_I32s(FastDSSBatchAux* batch, altdss_func_v_cvp arrayFunc)
                 {
                     for (c = 0; c < conductors; ++c)
                     {
-                        condOffset = nodeOrderPtr[c];
+                        condOffset = (nodeOrderPtr[n * conductors + c] - 1);
                         if (condOffset < limit)
                         {
                             *(outPtr + condOffset) = *(tmpDataPtr + c);
