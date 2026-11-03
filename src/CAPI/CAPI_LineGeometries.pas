@@ -395,7 +395,7 @@ begin
         DoSimpleMsg(DSSPrime, 'The number of values provided (%d) does not match the number of conductors (%d).', [ValueCount, pLineGeometry.FNConds], 183);
         Exit;
     end;
-    Move(ValuePtr[0], pLineGeometry.units[1], ValueCount * SizeOf(Double));
+    Move(ValuePtr[0], pLineGeometry.units[1], ValueCount * SizeOf(Integer));
     pLineGeometry.DataChanged := TRUE;
 end;
 //------------------------------------------------------------------------------

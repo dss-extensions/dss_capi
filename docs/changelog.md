@@ -90,6 +90,7 @@ It is important to note that, for several years, some new features from EPRI's c
     - PDElements: Add `idx` (`PDElements_Get_idx`, `PDElements_Set_idx`).
     - ActiveClass: Add `idx` (`ActiveClass_Get_idx`, `ActiveClass_Set_idx`).
     - YMatrix: Expose some more low-level functions to emulate internal solution algorithms.
+    - LineGeometries: Fix memory issue in `Units` setter (`LineGeometries_Set_Units`).
 
 - Alt API:
     - Fix issue in `Bus_Get_Lines`/`Bus_Get_PDElements`. Only one terminal was being checked due to a typo.
